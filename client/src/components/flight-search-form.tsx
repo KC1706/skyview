@@ -8,8 +8,8 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { flightSearchSchema, type FlightSearch } from "@shared/schema";
 import { CityAutocomplete } from "@/components/city-autocomplete";
-import { type CityData } from "@/lib/city-data";
-import { Plane, Search, Calendar, Eye, Sun, Mountain, Waves, Sunset } from "lucide-react";
+import { type CityData } from "@shared/city-data";
+import { Plane, Search, Calendar } from "lucide-react";
 
 interface FlightSearchFormProps {
   onSearchComplete: (result: any) => void;
@@ -66,21 +66,7 @@ export function FlightSearchForm({ onSearchComplete }: FlightSearchFormProps) {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const togglePreference = (preference: string) => {
-    setFormData(prev => ({
-      ...prev,
-      viewPreferences: prev.viewPreferences.includes(preference as any)
-        ? prev.viewPreferences.filter(p => p !== preference)
-        : [...prev.viewPreferences, preference as any]
-    }));
-  };
 
-  const preferenceButtons = [
-    { value: "sunrise", label: "Sunrise", icon: Sun, color: "orange" },
-    { value: "sunset", label: "Sunset", icon: Sunset, color: "pink" },
-    { value: "landmarks", label: "Landmarks", icon: Mountain, color: "blue" },
-    { value: "ocean", label: "Ocean Views", icon: Waves, color: "blue" }
-  ];
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -137,40 +123,7 @@ export function FlightSearchForm({ onSearchComplete }: FlightSearchFormProps) {
             />
           </div>
 
-          {/* View Preferences */}
-          <div className="space-y-4">
-            <Label className="block text-sm font-semibold text-slate-700 mb-3">
-              <Eye className="inline w-4 h-4 text-aviation-blue mr-2" />
-              What would you like to see?
-            </Label>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {preferenceButtons.map(({ value, label, icon: Icon, color }) => {
-                const isSelected = formData.viewPreferences.includes(value as any);
-                const colorClasses = {
-                  orange: isSelected ? "border-sunrise-orange bg-orange-50" : "hover:border-sunrise-orange hover:bg-orange-50",
-                  pink: isSelected ? "border-sunset-pink bg-pink-50" : "hover:border-sunset-pink hover:bg-pink-50",
-                  blue: isSelected ? "border-sky-blue bg-blue-50" : "hover:border-sky-blue hover:bg-blue-50"
-                };
-                
-                return (
-                  <Button
-                    key={value}
-                    type="button"
-                    variant="outline"
-                    onClick={() => togglePreference(value)}
-                    className={`p-4 border-2 ${isSelected ? colorClasses[color as keyof typeof colorClasses] : 'border-slate-200'} ${colorClasses[color as keyof typeof colorClasses]} rounded-xl transition-colors text-center group h-auto flex-col`}
-                  >
-                    <Icon className={`text-2xl mb-2 group-hover:scale-110 transition-transform ${
-                      color === 'orange' ? 'text-sunrise-orange' :
-                      color === 'pink' ? 'text-sunset-pink' :
-                      'text-sky-blue'
-                    }`} size={24} />
-                    <span className="text-sm font-medium text-slate-700">{label}</span>
-                  </Button>
-                );
-              })}
-            </div>
-          </div>
+
 
           <Button
             type="submit"

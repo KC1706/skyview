@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plane } from "lucide-react";
+import { Plane, Bell, BellOff } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 
 interface AircraftSeatMapProps {
   recommendations: any[];
@@ -10,6 +12,8 @@ interface AircraftSeatMapProps {
 
 export function AircraftSeatMap({ recommendations, selectedFlight }: AircraftSeatMapProps) {
   const [selectedSeat, setSelectedSeat] = useState<string | null>(null);
+  const [alertedSeats, setAlertedSeats] = useState<Set<string>>(new Set());
+  const { toast } = useToast();
 
   // Get aircraft type from selected flight
   const aircraftType = selectedFlight?.aircraft || 'Boeing 737-800';
@@ -78,7 +82,35 @@ export function AircraftSeatMap({ recommendations, selectedFlight }: AircraftSea
 
   const getSeatRingColor = (seatNumber: string): string => {
     if (selectedSeat === seatNumber) return "ring-4 ring-aviation-blue";
+    if (alertedSeats.has(seatNumber)) return "ring-4 ring-orange-400";
     return "";
+  };
+
+  const handleSetAlert = async (seatNumber: string) => {
+    if (!selectedFlight) return;
+    
+    try {
+      await apiRequest("POST", "/api/alerts", {
+        flightNumber: selectedFlight.flightNumber,
+        aircraft: selectedFlight.aircraft || "Boeing 737-800",
+        from: selectedFlight.departure,
+        to: selectedFlight.destination,
+        date: selectedFlight.flightDate || new Date().toISOString().split('T')[0],
+        seats: [seatNumber]
+      });
+      
+      setAlertedSeats(prev => new Set(Array.from(prev).concat([seatNumber])));
+      toast({
+        title: "Alert Set!",
+        description: `You'll be notified when seat ${seatNumber} becomes available.`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Alert Failed",
+        description: error.message || "Could not set alert for this seat.",
+        variant: "destructive",
+      });
+    }
   };
 
   const generateSeatRow = (rowNumber: number) => {
@@ -97,14 +129,29 @@ export function AircraftSeatMap({ recommendations, selectedFlight }: AircraftSea
         {leftSeats.map(letter => {
           const seatNumber = `${rowNumber}${letter}`;
           return (
-            <Button
-              key={seatNumber}
-              variant="ghost"
-              size="sm"
-              onClick={() => setSelectedSeat(seatNumber)}
-              className={`seat w-8 h-8 p-0 ${getSeatColor(seatNumber)} ${getSeatRingColor(seatNumber)} rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform`}
-              title={`Seat ${seatNumber} - Score: ${seatScores.get(seatNumber) || 0}% - ${aircraftConfig.name}`}
-            />
+            <div key={seatNumber} className="relative group">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedSeat(seatNumber)}
+                className={`seat w-8 h-8 p-0 ${getSeatColor(seatNumber)} ${getSeatRingColor(seatNumber)} rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform`}
+                title={`Seat ${seatNumber} - Score: ${seatScores.get(seatNumber) || 0}% - ${aircraftConfig.name}`}
+              />
+              {seatScores.get(seatNumber) && seatScores.get(seatNumber)! >= 60 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSetAlert(seatNumber);
+                  }}
+                  className={`absolute -top-1 -right-1 w-4 h-4 p-0 bg-orange-500 hover:bg-orange-600 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity ${alertedSeats.has(seatNumber) ? 'opacity-100' : ''}`}
+                  title={alertedSeats.has(seatNumber) ? "Alert set" : "Set alert for this seat"}
+                >
+                  {alertedSeats.has(seatNumber) ? <BellOff size={8} /> : <Bell size={8} />}
+                </Button>
+              )}
+            </div>
           );
         })}
         
@@ -117,14 +164,29 @@ export function AircraftSeatMap({ recommendations, selectedFlight }: AircraftSea
             {middleSeats.map(letter => {
               const seatNumber = `${rowNumber}${letter}`;
               return (
-                <Button
-                  key={seatNumber}
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSelectedSeat(seatNumber)}
-                  className={`seat w-8 h-8 p-0 ${getSeatColor(seatNumber)} ${getSeatRingColor(seatNumber)} rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform`}
-                  title={`Seat ${seatNumber} - Score: ${seatScores.get(seatNumber) || 0}% - ${aircraftConfig.name}`}
-                />
+                <div key={seatNumber} className="relative group">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedSeat(seatNumber)}
+                    className={`seat w-8 h-8 p-0 ${getSeatColor(seatNumber)} ${getSeatRingColor(seatNumber)} rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform`}
+                    title={`Seat ${seatNumber} - Score: ${seatScores.get(seatNumber) || 0}% - ${aircraftConfig.name}`}
+                  />
+                  {seatScores.get(seatNumber) && seatScores.get(seatNumber)! >= 60 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSetAlert(seatNumber);
+                      }}
+                      className={`absolute -top-1 -right-1 w-4 h-4 p-0 bg-orange-500 hover:bg-orange-600 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity ${alertedSeats.has(seatNumber) ? 'opacity-100' : ''}`}
+                      title={alertedSeats.has(seatNumber) ? "Alert set" : "Set alert for this seat"}
+                    >
+                      {alertedSeats.has(seatNumber) ? <BellOff size={8} /> : <Bell size={8} />}
+                    </Button>
+                  )}
+                </div>
               );
             })}
             <div className="w-4"></div>
@@ -135,14 +197,29 @@ export function AircraftSeatMap({ recommendations, selectedFlight }: AircraftSea
         {rightSeats.map(letter => {
           const seatNumber = `${rowNumber}${letter}`;
           return (
-            <Button
-              key={seatNumber}
-              variant="ghost"
-              size="sm"
-              onClick={() => setSelectedSeat(seatNumber)}
-              className={`seat w-8 h-8 p-0 ${getSeatColor(seatNumber)} ${getSeatRingColor(seatNumber)} rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform`}
-              title={`Seat ${seatNumber} - Score: ${seatScores.get(seatNumber) || 0}% - ${aircraftConfig.name}`}
-            />
+            <div key={seatNumber} className="relative group">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedSeat(seatNumber)}
+                className={`seat w-8 h-8 p-0 ${getSeatColor(seatNumber)} ${getSeatRingColor(seatNumber)} rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform`}
+                title={`Seat ${seatNumber} - Score: ${seatScores.get(seatNumber) || 0}% - ${aircraftConfig.name}`}
+              />
+              {seatScores.get(seatNumber) && seatScores.get(seatNumber)! >= 60 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSetAlert(seatNumber);
+                  }}
+                  className={`absolute -top-1 -right-1 w-4 h-4 p-0 bg-orange-500 hover:bg-orange-600 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity ${alertedSeats.has(seatNumber) ? 'opacity-100' : ''}`}
+                  title={alertedSeats.has(seatNumber) ? "Alert set" : "Set alert for this seat"}
+                >
+                  {alertedSeats.has(seatNumber) ? <BellOff size={8} /> : <Bell size={8} />}
+                </Button>
+              )}
+            </div>
           );
         })}
       </div>
@@ -172,6 +249,10 @@ export function AircraftSeatMap({ recommendations, selectedFlight }: AircraftSea
           <div className="flex items-center space-x-2">
             <div className="w-4 h-4 bg-slate-300 rounded"></div>
             <span className="text-slate-600">Available</span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <div className="w-4 h-4 bg-orange-500 rounded-full"></div>
+            <span className="text-slate-600">Alert Set</span>
           </div>
         </div>
       </div>

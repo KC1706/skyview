@@ -8,6 +8,8 @@ interface Flight {
   airline: string;
   departureTime: string;
   arrivalTime: string;
+  departureTimeFormatted?: string;
+  arrivalTimeFormatted?: string;
   duration: string;
   price: string;
   aircraft: string;
@@ -84,7 +86,9 @@ export function FlightSelector({ availableFlights, selectedFlight, onFlightSelec
             <div className="mt-4 flex items-center justify-between">
               <div className="flex items-center space-x-6">
                 <div className="text-center">
-                  <div className="text-lg font-semibold text-slate-800">{flight.departureTime}</div>
+                  <div className="text-lg font-semibold text-slate-800">
+                    {flight.departureTimeFormatted || new Date(flight.departureTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
+                  </div>
                   <div className="text-xs text-slate-500">Departure</div>
                 </div>
                 
@@ -98,7 +102,9 @@ export function FlightSelector({ availableFlights, selectedFlight, onFlightSelec
                 </div>
                 
                 <div className="text-center">
-                  <div className="text-lg font-semibold text-slate-800">{flight.arrivalTime}</div>
+                  <div className="text-lg font-semibold text-slate-800">
+                    {flight.arrivalTimeFormatted || new Date(flight.arrivalTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
+                  </div>
                   <div className="text-xs text-slate-500">Arrival</div>
                 </div>
               </div>

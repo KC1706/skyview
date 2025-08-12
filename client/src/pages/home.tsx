@@ -19,16 +19,45 @@ interface FlightSearchResult {
 export default function Home() {
   const [searchResult, setSearchResult] = useState<FlightSearchResult | null>(null);
   const [selectedFlight, setSelectedFlight] = useState<any>(null);
+  const [currentRecommendations, setCurrentRecommendations] = useState<any[]>([]);
 
   const handleSearchComplete = (result: FlightSearchResult) => {
     setSearchResult(result);
+    setCurrentRecommendations(result.recommendations);
     if (result.availableFlights && result.availableFlights.length > 0) {
       setSelectedFlight(result.availableFlights[0]); // Default to first flight
     }
   };
 
-  const handleFlightSelect = (flight: any) => {
+  const handleFlightSelect = async (flight: any) => {
     setSelectedFlight(flight);
+    
+    // Generate new seat recommendations for the selected flight
+    if (searchResult && flight) {
+      try {
+        const response = await fetch('/api/flights/recommendations', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            flightData: flight,
+            flightPath: searchResult.flightPath,
+            departure: flight.departure || searchResult.flight.departure,
+            destination: flight.destination || searchResult.flight.destination
+          })
+        });
+        
+        if (response.ok) {
+          const newRecommendations = await response.json();
+          setCurrentRecommendations(newRecommendations.recommendations || []);
+        }
+      } catch (error) {
+        console.error('Failed to fetch recommendations for selected flight:', error);
+        // Fallback to original recommendations
+        setCurrentRecommendations(searchResult.recommendations);
+      }
+    }
   };
 
   return (
@@ -50,6 +79,7 @@ export default function Home() {
             <nav className="hidden md:flex space-x-8">
               <a href="#" className="text-slate-600 hover:text-aviation-blue font-medium transition-colors">How It Works</a>
               <a href="#" className="text-slate-600 hover:text-aviation-blue font-medium transition-colors">Routes</a>
+              <a href="/alerts" className="text-slate-600 hover:text-aviation-blue font-medium transition-colors">My Alerts</a>
               <a href="#" className="text-slate-600 hover:text-aviation-blue font-medium transition-colors">About</a>
             </nav>
 
@@ -123,9 +153,10 @@ export default function Home() {
           <FlightPathVisualization 
             flight={searchResult.flight}
             selectedFlight={selectedFlight}
+            flightPath={searchResult.flightPath}
           />
           <SeatRecommendations 
-            recommendations={searchResult.recommendations}
+            recommendations={currentRecommendations}
             selectedFlight={selectedFlight}
             flightPath={searchResult.flightPath}
           />

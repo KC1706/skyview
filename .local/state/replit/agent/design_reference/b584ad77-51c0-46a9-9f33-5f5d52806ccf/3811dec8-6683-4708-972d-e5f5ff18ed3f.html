@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkyView Seat Selector - Find Your Perfect Flight View</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'aviation-blue': '#1E40AF',
+                        'sky-blue': '#3B82F6',
+                        'soft-sky': '#E0F2FE',
+                        'sunrise-orange': '#F59E0B',
+                        'sunset-pink': '#EC4899'
+                    },
+                    fontFamily: {
+                        'inter': ['Inter', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+
+<body class="font-inter bg-gradient-to-br from-soft-sky to-white min-h-screen">
+
+<!-- @COMPONENT: Header -->
+<header class="bg-white/90 backdrop-blur-md shadow-sm border-b border-blue-100 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between items-center h-16">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-aviation-blue to-sky-blue rounded-xl flex items-center justify-center">
+                    <i class="fas fa-plane text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-aviation-blue">SkyView</h1>
+                    <p class="text-xs text-slate-500">Seat Selector</p>
+                </div>
+            </div>
+            
+            <nav class="hidden md:flex space-x-8">
+                <a href="#" class="text-slate-600 hover:text-aviation-blue font-medium transition-colors">How It Works</a>
+                <a href="#" class="text-slate-600 hover:text-aviation-blue font-medium transition-colors">Routes</a>
+                <a href="#" class="text-slate-600 hover:text-aviation-blue font-medium transition-colors">About</a>
+            </nav>
+
+            <button class="md:hidden">
+                <i class="fas fa-bars text-aviation-blue text-xl"></i>
+            </button>
+        </div>
+    </div>
+</header>
+<!-- @END_COMPONENT: Header -->
+
+<!-- @COMPONENT: Hero Section -->
+<section class="relative overflow-hidden pt-12 pb-20">
+    <!-- A majestic aerial view of clouds from airplane window with golden sunlight -->
+    <div class="absolute inset-0 z-0">
+        <img src="https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&h=1000" 
+             alt="Aerial view from airplane window" 
+             class="w-full h-full object-cover opacity-10" />
+    </div>
+    
+    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-12">
+            <h2 class="text-4xl md:text-6xl font-bold text-aviation-blue mb-6">
+                Never Miss the 
+                <span class="bg-gradient-to-r from-sunrise-orange to-sunset-pink bg-clip-text text-transparent">Perfect View</span>
+            </h2>
+            <p class="text-xl text-slate-600 max-w-3xl mx-auto mb-8">
+                Get AI-powered seat recommendations to catch breathtaking sunrises, sunsets, and scenic landmarks from your airplane window.
+            </p>
+        </div>
+
+        <!-- Flight Search Form -->
+        <div class="max-w-4xl mx-auto">
+            <div class="bg-white/95 backdrop-blur-sm rounded-3xl shadow-xl border border-blue-100 p-8">
+                <form class="space-y-6" data-implementation="Should validate inputs and trigger seat recommendation engine">
+                    
+                    <!-- Route Selection -->
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div class="space-y-2">
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">
+                                <i class="fas fa-plane-departure text-aviation-blue mr-2"></i>Departure City
+                            </label>
+                            <div class="relative">
+                                <input type="text" 
+                                       data-bind="flight.departure" 
+                                       placeholder="Enter departure city" 
+                                       class="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-aviation-blue focus:outline-none transition-colors"
+                                       data-mock="true">
+                                <div class="absolute right-3 top-3 text-slate-400">
+                                    <i class="fas fa-search"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">
+                                <i class="fas fa-plane-arrival text-aviation-blue mr-2"></i>Destination City
+                            </label>
+                            <div class="relative">
+                                <input type="text" 
+                                       data-bind="flight.destination" 
+                                       placeholder="Enter destination city" 
+                                       class="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-aviation-blue focus:outline-none transition-colors"
+                                       data-mock="true">
+                                <div class="absolute right-3 top-3 text-slate-400">
+                                    <i class="fas fa-search"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Date and Time -->
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div class="space-y-2">
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">
+                                <i class="fas fa-calendar text-aviation-blue mr-2"></i>Flight Date
+                            </label>
+                            <input type="date" 
+                                   data-bind="flight.date"
+                                   class="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-aviation-blue focus:outline-none transition-colors"
+                                   data-mock="true">
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">
+                                <i class="fas fa-clock text-aviation-blue mr-2"></i>Departure Time
+                            </label>
+                            <input type="time" 
+                                   data-bind="flight.time"
+                                   class="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-aviation-blue focus:outline-none transition-colors"
+                                   data-mock="true">
+                        </div>
+                    </div>
+
+                    <!-- View Preferences -->
+                    <div class="space-y-4">
+                        <label class="block text-sm font-semibold text-slate-700 mb-3">
+                            <i class="fas fa-eye text-aviation-blue mr-2"></i>What would you like to see?
+                        </label>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <button type="button" class="preference-btn p-4 border-2 border-slate-200 rounded-xl hover:border-sunrise-orange hover:bg-orange-50 transition-colors text-center group" data-event="click:selectPreference" data-value="sunrise">
+                                <i class="fas fa-sun text-2xl text-sunrise-orange mb-2 block group-hover:scale-110 transition-transform"></i>
+                                <span class="text-sm font-medium text-slate-700">Sunrise</span>
+                            </button>
+                            
+                            <button type="button" class="preference-btn p-4 border-2 border-slate-200 rounded-xl hover:border-sunset-pink hover:bg-pink-50 transition-colors text-center group" data-event="click:selectPreference" data-value="sunset">
+                                <i class="fas fa-sun text-2xl text-sunset-pink mb-2 block group-hover:scale-110 transition-transform"></i>
+                                <span class="text-sm font-medium text-slate-700">Sunset</span>
+                            </button>
+                            
+                            <button type="button" class="preference-btn p-4 border-2 border-slate-200 rounded-xl hover:border-sky-blue hover:bg-blue-50 transition-colors text-center group" data-event="click:selectPreference" data-value="landmarks">
+                                <i class="fas fa-mountain text-2xl text-sky-blue mb-2 block group-hover:scale-110 transition-transform"></i>
+                                <span class="text-sm font-medium text-slate-700">Landmarks</span>
+                            </button>
+                            
+                            <button type="button" class="preference-btn p-4 border-2 border-slate-200 rounded-xl hover:border-blue-400 hover:bg-blue-50 transition-colors text-center group" data-event="click:selectPreference" data-value="ocean">
+                                <i class="fas fa-water text-2xl text-blue-400 mb-2 block group-hover:scale-110 transition-transform"></i>
+                                <span class="text-sm font-medium text-slate-700">Ocean Views</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" 
+                            class="w-full bg-gradient-to-r from-aviation-blue to-sky-blue text-white py-4 px-8 rounded-xl font-semibold text-lg hover:from-blue-700 hover:to-blue-600 transition-all duration-300 transform hover:scale-[1.02] shadow-lg"
+                            data-event="click:findPerfectSeat">
+                        <i class="fas fa-magic mr-3"></i>Find My Perfect Seat
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+<!-- @END_COMPONENT: Hero Section -->
+
+<!-- @COMPONENT: Flight Path Visualization -->
+<section class="py-16 bg-white" data-mock="true">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-12">
+            <h3 class="text-3xl font-bold text-aviation-blue mb-4">Your Flight Path & Sun Position</h3>
+            <p class="text-lg text-slate-600">Live visualization of your route with optimal viewing times</p>
+        </div>
+
+        <!-- Interactive Map Container -->
+        <div class="bg-gradient-to-br from-soft-sky to-blue-50 rounded-3xl p-8 shadow-xl">
+            <div class="relative h-96 bg-slate-100 rounded-2xl overflow-hidden">
+                <!-- Beautiful aerial map view of flight path over landscape -->
+                <img src="https://pixabay.com/get/g626a56bb59af4a5cca75d321d54c93b818d0e3b796b20cc4df0c344eb48172dd4955fcb7bf4eae9f59738c67e1a7d072_1280.jpg" 
+                     alt="Aerial map view with flight path" 
+                     class="w-full h-full object-cover" />
+                
+                <!-- Flight Path Overlay -->
+                <div class="absolute inset-0 flex items-center justify-center">
+                    <div class="relative w-full max-w-4xl h-2">
+                        <div class="absolute inset-0 bg-gradient-to-r from-aviation-blue via-sky-blue to-aviation-blue rounded-full"></div>
+                        <div class="absolute left-0 top-1/2 transform -translate-y-1/2 -translate-x-2">
+                            <div class="w-4 h-4 bg-green-500 rounded-full border-2 border-white shadow-lg"></div>
+                        </div>
+                        <div class="absolute right-0 top-1/2 transform -translate-y-1/2 translate-x-2">
+                            <div class="w-4 h-4 bg-red-500 rounded-full border-2 border-white shadow-lg"></div>
+                        </div>
+                        <div class="absolute left-1/3 top-1/2 transform -translate-y-1/2">
+                            <div class="w-6 h-6 bg-sunrise-orange rounded-full border-2 border-white shadow-lg animate-pulse">
+                                <i class="fas fa-sun text-white text-xs absolute inset-0 flex items-center justify-center"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Route Information -->
+                <div class="absolute top-4 left-4 bg-white/90 backdrop-blur-sm rounded-xl p-4 shadow-lg">
+                    <div class="flex items-center space-x-4">
+                        <div class="text-center">
+                            <p class="text-xs text-slate-500 mb-1">Departure</p>
+                            <p class="font-bold text-aviation-blue" data-bind="flight.departure">New York</p>
+                            <p class="text-xs text-slate-600" data-bind="flight.departureTime">08:30 AM</p>
+                        </div>
+                        <div class="flex-1 flex items-center justify-center">
+                            <i class="fas fa-plane text-aviation-blue text-lg"></i>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-xs text-slate-500 mb-1">Arrival</p>
+                            <p class="font-bold text-aviation-blue" data-bind="flight.destination">London</p>
+                            <p class="text-xs text-slate-600" data-bind="flight.arrivalTime">02:45 PM</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sun Position Indicator -->
+                <div class="absolute top-4 right-4 bg-gradient-to-r from-sunrise-orange to-yellow-400 text-white rounded-xl p-4 shadow-lg">
+                    <div class="text-center">
+                        <i class="fas fa-sun text-2xl mb-2"></i>
+                        <p class="text-xs font-semibold">Sunrise Visible</p>
+                        <p class="text-sm" data-bind="sunrise.time">09:15 AM</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Timeline -->
+            <div class="mt-6 bg-white rounded-2xl p-6">
+                <h4 class="font-semibold text-slate-700 mb-4">Flight Timeline & Scenic Opportunities</h4>
+                <div class="relative">
+                    <div class="absolute inset-0 flex items-center">
+                        <div class="w-full border-t border-dashed border-slate-300"></div>
+                    </div>
+                    <div class="relative flex justify-between">
+                        <!-- @MAP: timelineEvents.map(event => ( -->
+                        <div class="bg-white border-2 border-aviation-blue rounded-full p-3 shadow-lg">
+                            <i class="fas fa-plane-departure text-aviation-blue"></i>
+                        </div>
+                        <div class="bg-white border-2 border-sunrise-orange rounded-full p-3 shadow-lg">
+                            <i class="fas fa-sun text-sunrise-orange"></i>
+                        </div>
+                        <div class="bg-white border-2 border-sky-blue rounded-full p-3 shadow-lg">
+                            <i class="fas fa-mountain text-sky-blue"></i>
+                        </div>
+                        <div class="bg-white border-2 border-aviation-blue rounded-full p-3 shadow-lg">
+                            <i class="fas fa-plane-arrival text-aviation-blue"></i>
+                        </div>
+                        <!-- @END_MAP -->
+                    </div>
+                </div>
+                <div class="flex justify-between mt-4 text-sm">
+                    <div class="text-center">
+                        <p class="font-semibold text-aviation-blue">Takeoff</p>
+                        <p class="text-slate-600">08:30</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="font-semibold text-sunrise-orange">Sunrise</p>
+                        <p class="text-slate-600">09:15</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="font-semibold text-sky-blue">Alps View</p>
+                        <p class="text-slate-600">11:20</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="font-semibold text-aviation-blue">Landing</p>
+                        <p class="text-slate-600">14:45</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+<!-- @END_COMPONENT: Flight Path Visualization -->
+
+<!-- @COMPONENT: Seat Recommendations -->
+<section class="py-16 bg-gradient-to-br from-slate-50 to-blue-50" data-mock="true">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-12">
+            <h3 class="text-3xl font-bold text-aviation-blue mb-4">Recommended Seats for Your Journey</h3>
+            <p class="text-lg text-slate-600">Based on your preferences and flight path analysis</p>
+        </div>
+
+        <div class="grid lg:grid-cols-3 gap-8">
+            <!-- Seat Map Visualization -->
+            <div class="lg:col-span-2">
+                <div class="bg-white rounded-3xl shadow-xl p-8">
+                    <div class="flex items-center justify-between mb-6">
+                        <h4 class="text-xl font-bold text-aviation-blue">Aircraft Seat Map</h4>
+                        <div class="flex items-center space-x-4 text-sm">
+                            <div class="flex items-center space-x-2">
+                                <div class="w-4 h-4 bg-green-500 rounded"></div>
+                                <span class="text-slate-600">Optimal</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <div class="w-4 h-4 bg-yellow-400 rounded"></div>
+                                <span class="text-slate-600">Good</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <div class="w-4 h-4 bg-slate-300 rounded"></div>
+                                <span class="text-slate-600">Available</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Aircraft Layout -->
+                    <div class="relative">
+                        <!-- Airplane Body -->
+                        <div class="bg-gradient-to-b from-slate-100 to-slate-200 rounded-3xl p-6 mx-8">
+                            <!-- Cockpit -->
+                            <div class="bg-aviation-blue rounded-full h-8 mb-6 flex items-center justify-center">
+                                <i class="fas fa-plane text-white"></i>
+                            </div>
+                            
+                            <!-- Seat Grid -->
+                            <div class="space-y-2">
+                                <!-- @MAP: seatRows.map((row, rowIndex) => ( -->
+                                <div class="flex items-center justify-center space-x-1">
+                                    <span class="w-6 text-xs text-slate-500 text-center" data-bind="row.number">1</span>
+                                    
+                                    <!-- Left Window Seats -->
+                                    <div class="seat w-8 h-8 bg-green-500 rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform" data-seat="1A" data-event="click:selectSeat"></div>
+                                    <div class="seat w-8 h-8 bg-slate-300 rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform" data-seat="1B"></div>
+                                    <div class="seat w-8 h-8 bg-slate-300 rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform" data-seat="1C"></div>
+                                    
+                                    <!-- Aisle -->
+                                    <div class="w-4"></div>
+                                    
+                                    <!-- Right Side Seats -->
+                                    <div class="seat w-8 h-8 bg-slate-300 rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform" data-seat="1D"></div>
+                                    <div class="seat w-8 h-8 bg-yellow-400 rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform" data-seat="1E"></div>
+                                    <div class="seat w-8 h-8 bg-slate-300 rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform" data-seat="1F"></div>
+                                </div>
+                                <!-- Continue pattern for more rows -->
+                                <div class="flex items-center justify-center space-x-1">
+                                    <span class="w-6 text-xs text-slate-500 text-center">2</span>
+                                    <div class="seat w-8 h-8 bg-green-500 rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform" data-seat="2A"></div>
+                                    <div class="seat w-8 h-8 bg-slate-300 rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform" data-seat="2B"></div>
+                                    <div class="seat w-8 h-8 bg-slate-300 rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform" data-seat="2C"></div>
+                                    <div class="w-4"></div>
+                                    <div class="seat w-8 h-8 bg-slate-300 rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform" data-seat="2D"></div>
+                                    <div class="seat w-8 h-8 bg-slate-300 rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform" data-seat="2E"></div>
+                                    <div class="seat w-8 h-8 bg-slate-300 rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform" data-seat="2F"></div>
+                                </div>
+                                <!-- Additional rows... -->
+                                <div class="text-center text-xs text-slate-400 py-2">... rows 3-25 ...</div>
+                                <!-- @END_MAP -->
+                            </div>
+                        </div>
+
+                        <!-- Window Indicators -->
+                        <div class="absolute left-2 top-1/2 transform -translate-y-1/2">
+                            <div class="bg-sky-blue text-white rounded-full p-2 shadow-lg">
+                                <i class="fas fa-sun text-sm"></i>
+                            </div>
+                            <p class="text-xs text-slate-600 mt-1 text-center">Sunrise<br/>Side</p>
+                        </div>
+                        <div class="absolute right-2 top-1/2 transform -translate-y-1/2">
+                            <div class="bg-slate-400 text-white rounded-full p-2 shadow-lg">
+                                <i class="fas fa-cloud text-sm"></i>
+                            </div>
+                            <p class="text-xs text-slate-600 mt-1 text-center">Opposite<br/>Side</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recommendations Panel -->
+            <div class="space-y-6">
+                <!-- Top Recommendation -->
+                <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-3xl p-6 text-white shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <h4 class="text-xl font-bold">Best Choice</h4>
+                        <div class="bg-white/20 rounded-full p-2">
+                            <i class="fas fa-star"></i>
+                        </div>
+                    </div>
+                    <div class="text-center mb-4">
+                        <div class="text-3xl font-bold mb-1" data-bind="recommendation.seat">Seat 12A</div>
+                        <p class="text-green-100">Window Seat, Left Side</p>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="flex items-center space-x-3">
+                            <i class="fas fa-sun text-yellow-300"></i>
+                            <span class="text-sm">Perfect sunrise view at 9:15 AM</span>
+                        </div>
+                        <div class="flex items-center space-x-3">
+                            <i class="fas fa-mountain text-blue-200"></i>
+                            <span class="text-sm">Alps visible during flight</span>
+                        </div>
+                        <div class="flex items-center space-x-3">
+                            <i class="fas fa-eye text-green-200"></i>
+                            <span class="text-sm">92% view satisfaction</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Alternative Options -->
+                <div class="bg-white rounded-3xl shadow-xl p-6">
+                    <h4 class="text-lg font-bold text-aviation-blue mb-4">Alternative Options</h4>
+                    <div class="space-y-4">
+                        <!-- @MAP: alternatives.map(alt => ( -->
+                        <div class="flex items-center justify-between p-4 bg-yellow-50 rounded-xl border border-yellow-200">
+                            <div>
+                                <p class="font-semibold text-aviation-blue" data-bind="alt.seat">Seat 11A</p>
+                                <p class="text-sm text-slate-600" data-bind="alt.reason">Good sunrise view</p>
+                            </div>
+                            <div class="text-yellow-600">
+                                <i class="fas fa-star"></i>
+                                <span class="text-sm ml-1" data-bind="alt.rating">85%</span>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-center justify-between p-4 bg-blue-50 rounded-xl border border-blue-200">
+                            <div>
+                                <p class="font-semibold text-aviation-blue">Seat 13A</p>
+                                <p class="text-sm text-slate-600">Partial sunrise view</p>
+                            </div>
+                            <div class="text-blue-600">
+                                <i class="fas fa-star"></i>
+                                <span class="text-sm ml-1">78%</span>
+                            </div>
+                        </div>
+                        <!-- @END_MAP -->
+                    </div>
+                </div>
+
+                <!-- Weather & Visibility Info -->
+                <div class="bg-white rounded-3xl shadow-xl p-6">
+                    <h4 class="text-lg font-bold text-aviation-blue mb-4">
+                        <i class="fas fa-cloud-sun mr-2"></i>Conditions
+                    </h4>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-600">Weather</span>
+                            <div class="flex items-center space-x-2">
+                                <i class="fas fa-sun text-yellow-500"></i>
+                                <span class="text-sm font-medium">Clear Skies</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-600">Visibility</span>
+                            <span class="text-sm font-medium text-green-600">Excellent</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-600">Cloud Cover</span>
+                            <span class="text-sm font-medium">15%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+<!-- @END_COMPONENT: Seat Recommendations -->
+
+<!-- @COMPONENT: Additional Features -->
+<section class="py-16 bg-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-12">
+            <h3 class="text-3xl font-bold text-aviation-blue mb-4">Why Choose SkyView?</h3>
+            <p class="text-lg text-slate-600">Advanced algorithms meet real-world travel experience</p>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-8">
+            <!-- Feature 1 -->
+            <div class="bg-gradient-to-br from-soft-sky to-blue-50 rounded-3xl p-8 text-center">
+                <div class="w-16 h-16 bg-gradient-to-br from-aviation-blue to-sky-blue rounded-2xl flex items-center justify-center mx-auto mb-6">
+                    <i class="fas fa-brain text-white text-2xl"></i>
+                </div>
+                <h4 class="text-xl font-bold text-aviation-blue mb-4">AI-Powered Analysis</h4>
+                <p class="text-slate-600">Our advanced algorithms analyze flight paths, sun positions, weather patterns, and historical data to provide the most accurate seat recommendations.</p>
+            </div>
+
+            <!-- Feature 2 -->
+            <div class="bg-gradient-to-br from-green-50 to-emerald-50 rounded-3xl p-8 text-center">
+                <div class="w-16 h-16 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                    <i class="fas fa-clock text-white text-2xl"></i>
+                </div>
+                <h4 class="text-xl font-bold text-aviation-blue mb-4">Real-Time Updates</h4>
+                <p class="text-slate-600">Get live updates on weather conditions, cloud cover, and visibility forecasts to ensure the best possible viewing experience during your flight.</p>
+            </div>
+
+            <!-- Feature 3 -->
+            <div class="bg-gradient-to-br from-orange-50 to-red-50 rounded-3xl p-8 text-center">
+                <div class="w-16 h-16 bg-gradient-to-br from-sunrise-orange to-sunset-pink rounded-2xl flex items-center justify-center mx-auto mb-6">
+                    <i class="fas fa-certificate text-white text-2xl"></i>
+                </div>
+                <h4 class="text-xl font-bold text-aviation-blue mb-4">95% Accuracy Rate</h4>
+                <p class="text-slate-600">Trusted by over 100,000 travelers worldwide with a proven track record of helping passengers catch their perfect view from 35,000 feet.</p>
+            </div>
+        </div>
+
+        <!-- Statistics -->
+        <div class="mt-16 bg-gradient-to-r from-aviation-blue to-sky-blue rounded-3xl p-8 text-white">
+            <div class="text-center mb-8">
+                <h4 class="text-2xl font-bold mb-2">Trusted by Travelers Worldwide</h4>
+                <p class="text-blue-100">Join thousands of satisfied customers who never miss the perfect view</p>
+            </div>
+            <div class="grid md:grid-cols-4 gap-8 text-center">
+                <div>
+                    <div class="text-4xl font-bold mb-2" data-bind="stats.users">156K+</div>
+                    <div class="text-blue-100">Happy Travelers</div>
+                </div>
+                <div>
+                    <div class="text-4xl font-bold mb-2" data-bind="stats.flights">89%</div>
+                    <div class="text-blue-100">Success Rate</div>
+                </div>
+                <div>
+                    <div class="text-4xl font-bold mb-2" data-bind="stats.routes">2,400+</div>
+                    <div class="text-blue-100">Routes Analyzed</div>
+                </div>
+                <div>
+                    <div class="text-4xl font-bold mb-2" data-bind="stats.satisfaction">4.9★</div>
+                    <div class="text-blue-100">User Rating</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+<!-- @END_COMPONENT: Additional Features -->
+
+<!-- @COMPONENT: Footer -->
+<footer class="bg-slate-900 text-white py-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid md:grid-cols-4 gap-8">
+            <div class="col-span-2">
+                <div class="flex items-center space-x-3 mb-4">
+                    <div class="w-10 h-10 bg-gradient-to-br from-aviation-blue to-sky-blue rounded-xl flex items-center justify-center">
+                        <i class="fas fa-plane text-white"></i>
+                    </div>
+                    <div>
+                        <h5 class="text-xl font-bold">SkyView Seat Selector</h5>
+                        <p class="text-slate-400 text-sm">Never miss the perfect view</p>
+                    </div>
+                </div>
+                <p class="text-slate-300 mb-4">The world's most advanced seat recommendation platform for scenic flight views. Powered by AI and trusted by travelers worldwide.</p>
+                <div class="flex space-x-4">
+                    <a href="#" class="text-slate-400 hover:text-white transition-colors">
+                        <i class="fab fa-twitter text-xl"></i>
+                    </a>
+                    <a href="#" class="text-slate-400 hover:text-white transition-colors">
+                        <i class="fab fa-facebook text-xl"></i>
+                    </a>
+                    <a href="#" class="text-slate-400 hover:text-white transition-colors">
+                        <i class="fab fa-instagram text-xl"></i>
+                    </a>
+                </div>
+            </div>
+            
+            <div>
+                <h6 class="font-bold text-lg mb-4">Features</h6>
+                <ul class="space-y-2 text-slate-300">
+                    <li><a href="#" class="hover:text-white transition-colors">Seat Recommendations</a></li>
+                    <li><a href="#" class="hover:text-white transition-colors">Flight Path Analysis</a></li>
+                    <li><a href="#" class="hover:text-white transition-colors">Weather Integration</a></li>
+                    <li><a href="#" class="hover:text-white transition-colors">Real-time Updates</a></li>
+                </ul>
+            </div>
+            
+            <div>
+                <h6 class="font-bold text-lg mb-4">Support</h6>
+                <ul class="space-y-2 text-slate-300">
+                    <li><a href="#" class="hover:text-white transition-colors">Help Center</a></li>
+                    <li><a href="#" class="hover:text-white transition-colors">Contact Us</a></li>
+                    <li><a href="#" class="hover:text-white transition-colors">Privacy Policy</a></li>
+                    <li><a href="#" class="hover:text-white transition-colors">Terms of Service</a></li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="border-t border-slate-700 pt-8 mt-8 text-center text-slate-400">
+            <p>&copy; 2024 SkyView Seat Selector. All rights reserved. Made with ❤️ for travelers.</p>
+        </div>
+    </div>
+</footer>
+<!-- @END_COMPONENT: Footer -->
+
+<script>
+(function() {
+    'use strict';
+    
+    // TODO: Implement business logic, API calls, and state management
+    
+    // Mock interaction handlers for demonstration
+    document.addEventListener('DOMContentLoaded', function() {
+        
+        // Preference selection handler
+        const preferenceButtons = document.querySelectorAll('.preference-btn');
+        preferenceButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                // Remove active state from all buttons
+                preferenceButtons.forEach(btn => {
+                    btn.classList.remove('border-aviation-blue', 'bg-blue-50');
+                    btn.classList.add('border-slate-200');
+                });
+                
+                // Add active state to clicked button
+                this.classList.remove('border-slate-200');
+                this.classList.add('border-aviation-blue', 'bg-blue-50');
+                
+                console.log('Selected preference:', this.getAttribute('data-value'));
+            });
+        });
+        
+        // Seat selection handler
+        const seatElements = document.querySelectorAll('.seat');
+        seatElements.forEach(seat => {
+            seat.addEventListener('click', function() {
+                // Remove selection from all seats
+                seatElements.forEach(s => {
+                    s.classList.remove('ring-4', 'ring-aviation-blue');
+                });
+                
+                // Add selection to clicked seat
+                this.classList.add('ring-4', 'ring-aviation-blue');
+                
+                console.log('Selected seat:', this.getAttribute('data-seat'));
+            });
+        });
+        
+        // Form submission handler (mock)
+        const form = document.querySelector('form');
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                console.log('Form submitted - would trigger seat recommendation engine');
+                // TODO: Implement seat recommendation API call
+                
+                // Mock loading state
+                const submitButton = form.querySelector('button[type="submit"]');
+                const originalText = submitButton.innerHTML;
+                submitButton.innerHTML = '<i class="fas fa-spinner animate-spin mr-3"></i>Finding Perfect Seats...';
+                submitButton.disabled = true;
+                
+                // Simulate API call
+                setTimeout(() => {
+                    submitButton.innerHTML = originalText;
+                    submitButton.disabled = false;
+                    console.log('Seat recommendations loaded');
+                }, 2000);
+            });
+        }
+        
+        console.log('SkyView Seat Selector initialized');
+    });
+})();
+</script>
+
+</body>
+</html>

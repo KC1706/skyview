@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { MapPin, Plane } from "lucide-react";
-import { fuzzySearchCities, type CityData } from "@/lib/city-data";
+import { fuzzySearchCities, type CityData } from "@shared/city-data";
 
 interface CityAutocompleteProps {
   value: string;

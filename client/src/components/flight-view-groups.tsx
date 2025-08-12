@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { FlightSelector } from "@/components/flight-selector";
-import { Sun, Sunset, Mountain, Waves, Filter, Star } from "lucide-react";
+import { Sun, Sunset, Mountain, Waves, Filter, Star, TreePine, Building, MapPin, Snowflake, Globe } from "lucide-react";
 import { ViewPreference } from "@shared/schema";
 
 interface FlightGroup {
@@ -28,40 +28,49 @@ export function FlightViewGroups({
 }: FlightViewGroupsProps) {
   const [selectedViewFilter, setSelectedViewFilter] = useState<ViewPreference | 'all'>('all');
 
-  // Group flights by their scenic views (simulated for now)
+  // Group flights by their scenic views using real data from backend
   const groupFlightsByScenery = (): FlightGroup[] => {
     if (!allFlights || allFlights.length === 0) return [];
 
-    // Mock scenic analysis - in real implementation, this would come from backend
-    const groupedFlights = allFlights.map(flight => ({
+    // Use real scenic data from backend analysis
+    const flightsWithScenery = allFlights.map(flight => ({
       ...flight,
-      scenicViews: generateMockScenicViews(flight),
-      scenicScore: Math.floor(Math.random() * 40) + 60 // 60-100 range
+      // Use backend-provided scenic views and scores
+      scenicViews: flight.scenicViews || [],
+      scenicScore: flight.scenicScore || 0
     }));
 
     const groups: FlightGroup[] = [
       {
         viewType: 'all',
-        flights: groupedFlights,
-        scenicScore: Math.round(groupedFlights.reduce((acc, f) => acc + f.scenicScore, 0) / groupedFlights.length),
-        description: `All available flights for your selected date`
+        flights: flightsWithScenery,
+        scenicScore: flightsWithScenery.length > 0 
+          ? Math.round(flightsWithScenery.reduce((acc, f) => acc + (f.scenicScore || 0), 0) / flightsWithScenery.length)
+          : 0,
+        description: `All ${flightsWithScenery.length} available flights for your selected route`
       }
     ];
 
-    // Create groups for each view type
-    const viewTypes: ViewPreference[] = ['sunrise', 'sunset', 'landmarks', 'ocean'];
-    
-    viewTypes.forEach(viewType => {
-      const viewFlights = groupedFlights.filter(flight => 
-        flight.scenicViews.includes(viewType)
+    // Get all unique view types from the flights
+    const allViewTypes = new Set<string>();
+    flightsWithScenery.forEach(flight => {
+      if (flight.scenicViews && Array.isArray(flight.scenicViews)) {
+        flight.scenicViews.forEach((view: string) => allViewTypes.add(view));
+      }
+    });
+
+    // Create groups for each unique view type found in the data
+    Array.from(allViewTypes).forEach(viewType => {
+      const viewFlights = flightsWithScenery.filter(flight => 
+        flight.scenicViews && flight.scenicViews.includes(viewType)
       );
 
       if (viewFlights.length > 0) {
         groups.push({
-          viewType,
+          viewType: viewType as ViewPreference,
           flights: viewFlights,
-          scenicScore: Math.round(viewFlights.reduce((acc, f) => acc + f.scenicScore, 0) / viewFlights.length),
-          description: getViewDescription(viewType)
+          scenicScore: Math.round(viewFlights.reduce((acc, f) => acc + (f.scenicScore || 0), 0) / viewFlights.length),
+          description: getViewDescription(viewType as ViewPreference)
         });
       }
     });
@@ -69,52 +78,40 @@ export function FlightViewGroups({
     return groups;
   };
 
-  const generateMockScenicViews = (flight: any): ViewPreference[] => {
-    const views: ViewPreference[] = [];
-    
-    // Mock logic based on airline/flight number
-    const flightNum = flight.flightNumber || '';
-    const airline = flight.airline || '';
-    
-    // Early morning flights get sunrise
-    if (flightNum.includes('6') || airline.includes('Emirates') || airline.includes('Qatar')) {
-      views.push('sunrise');
-    }
-    
-    // Evening flights get sunset
-    if (flightNum.includes('8') || airline.includes('Lufthansa') || airline.includes('British')) {
-      views.push('sunset');
-    }
-    
-    // International flights get ocean views
-    if (airline.includes('Emirates') || airline.includes('Qatar') || airline.includes('Singapore')) {
-      views.push('ocean');
-    }
-    
-    // European routes get landmarks
-    if (airline.includes('Lufthansa') || airline.includes('KLM') || airline.includes('Swiss')) {
-      views.push('landmarks');
-    }
-    
-    return views.length > 0 ? views : ['landmarks']; // Default to landmarks
-  };
 
-  const getViewDescription = (viewType: ViewPreference): string => {
+
+  const getViewDescription = (viewType: ViewPreference | string): string => {
     switch (viewType) {
       case 'sunrise':
-        return 'Perfect for early morning flights with spectacular sunrise views';
+        return 'Early morning flights with golden hour illumination of landscapes below';
       case 'sunset':
-        return 'Evening departures offering beautiful sunset panoramas';
+        return 'Evening departures featuring dramatic sky colors and horizon views';
       case 'landmarks':
-        return 'Routes featuring famous landmarks and scenic landscapes';
+        return 'Routes passing over famous geographic features and historic sites';
       case 'ocean':
-        return 'Overwater flights with stunning ocean and coastal views';
+        return 'Transoceanic flights with endless water views and coastal scenery';
+      case 'mountains':
+        return 'Flights over mountain ranges with snow-capped peaks and alpine valleys';
+      case 'desert':
+        return 'Routes across vast desert landscapes with unique geological formations';
+      case 'city':
+        return 'Urban flights showcasing sprawling cityscapes and metropolitan areas';
+      case 'coastline':
+        return 'Coastal routes featuring beaches, cliffs, and shoreline formations';
+      case 'islands':
+        return 'Island-hopping routes with tropical atolls and coral reefs';
+      case 'glaciers':
+        return 'Arctic and Antarctic routes featuring ice formations and polar landscapes';
+      case 'forests':
+        return 'Flights over vast forest canopies and wilderness areas';
+      case 'rivers':
+        return 'Routes following major river systems and their scenic valleys';
       default:
-        return '';
+        return `Flights offering ${viewType} viewing opportunities`;
     }
   };
 
-  const getViewIcon = (viewType: ViewPreference | 'all') => {
+  const getViewIcon = (viewType: ViewPreference | 'all' | string) => {
     switch (viewType) {
       case 'sunrise':
         return <Sun className="text-orange-500" size={20} />;
@@ -124,6 +121,22 @@ export function FlightViewGroups({
         return <Mountain className="text-blue-500" size={20} />;
       case 'ocean':
         return <Waves className="text-cyan-500" size={20} />;
+      case 'mountains':
+        return <Mountain className="text-gray-600" size={20} />;
+      case 'desert':
+        return <Sun className="text-yellow-600" size={20} />;
+      case 'city':
+        return <Building className="text-slate-700" size={20} />;
+      case 'coastline':
+        return <Waves className="text-blue-400" size={20} />;
+      case 'islands':
+        return <Globe className="text-green-500" size={20} />;
+      case 'glaciers':
+        return <Snowflake className="text-blue-200" size={20} />;
+      case 'forests':
+        return <TreePine className="text-green-600" size={20} />;
+      case 'rivers':
+        return <Waves className="text-blue-600" size={20} />;
       default:
         return <Filter className="text-slate-500" size={20} />;
     }

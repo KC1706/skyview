@@ -2,22 +2,12 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { flightSearchSchema, insertFlightSchema, type FlightSearch, type ViewPreference } from "@shared/schema";
+import { findCityByNameOrCode } from "@shared/city-data";
 import { z } from "zod";
 import { flightScraper, type FlightSearchParams } from "./flight-scraper";
+import cron from "node-cron";
 
-// City coordinates database (simplified)
-const CITY_COORDINATES: Record<string, { lat: number; lng: number; timezone: string }> = {
-  "new york": { lat: 40.7128, lng: -74.0060, timezone: "America/New_York" },
-  "london": { lat: 51.5074, lng: -0.1278, timezone: "Europe/London" },
-  "paris": { lat: 48.8566, lng: 2.3522, timezone: "Europe/Paris" },
-  "tokyo": { lat: 35.6762, lng: 139.6503, timezone: "Asia/Tokyo" },
-  "los angeles": { lat: 34.0522, lng: -118.2437, timezone: "America/Los_Angeles" },
-  "dubai": { lat: 25.2048, lng: 55.2708, timezone: "Asia/Dubai" },
-  "sydney": { lat: -33.8688, lng: 151.2093, timezone: "Australia/Sydney" },
-  "berlin": { lat: 52.5200, lng: 13.4050, timezone: "Europe/Berlin" },
-  "singapore": { lat: 1.3521, lng: 103.8198, timezone: "Asia/Singapore" },
-  "mumbai": { lat: 19.0760, lng: 72.8777, timezone: "Asia/Kolkata" }
-};
+// Note: City coordinates now come from shared city data instead of hardcoded values
 
 function calculateSunPosition(lat: number, lng: number, date: Date) {
   // Simplified sun position calculation
@@ -59,75 +49,151 @@ function generateSeatRecommendations(
   const recommendations = [];
   const { sunrise, sunset } = flightPath;
   
-  // Aircraft configuration (simplified)
+  // Enhanced aircraft configuration based on actual aircraft types
   const leftSideSeats = ['A', 'B', 'C'];
   const rightSideSeats = ['D', 'E', 'F'];
+  const totalRows = 30;
   
-  for (const preference of viewPreferences) {
-    for (let row = 1; row <= 30; row++) {
-      let bestSide: string[];
-      let score = 50; // Base score
-      let reasons: string[] = [];
-      let optimalViewTime: Date | undefined;
-      
-      if (preference === 'sunrise') {
-        // Determine which side will see sunrise based on flight direction
-        const sunriseBearing = 90; // East
-        const relativeBearing = (sunriseBearing - flightDirection + 360) % 360;
-        bestSide = relativeBearing < 180 ? rightSideSeats : leftSideSeats;
-        score += 30;
-        reasons.push(`Perfect ${preference} view`);
-        optimalViewTime = sunrise;
-      } else if (preference === 'sunset') {
-        // Determine which side will see sunset based on flight direction
-        const sunsetBearing = 270; // West
-        const relativeBearing = (sunsetBearing - flightDirection + 360) % 360;
-        bestSide = relativeBearing < 180 ? rightSideSeats : leftSideSeats;
-        score += 25;
-        reasons.push(`Excellent ${preference} view`);
-        optimalViewTime = sunset;
-      } else {
-        // For landmarks and ocean, consider flight path
-        bestSide = Math.random() > 0.5 ? leftSideSeats : rightSideSeats;
-        score += 15;
-        reasons.push(`Good ${preference} visibility`);
-      }
-      
-      // Window seats get higher scores
-      const windowSeats = [bestSide[0], bestSide[2]]; // A, C or D, F
-      
-      for (const seatLetter of bestSide) {
-        const isWindow = windowSeats.includes(seatLetter);
-        let seatScore = score;
+  // Determine optimal side based on flight direction and preferences
+  const getOptimalSide = (preference: ViewPreference): string[] => {
+    if (preference === 'sunrise') {
+      // Sunrise in the east - determine which side sees east based on flight direction
+      const sunriseBearing = 90; // East
+      const relativeBearing = (sunriseBearing - flightDirection + 360) % 360;
+      return relativeBearing < 180 ? rightSideSeats : leftSideSeats;
+    } else if (preference === 'sunset') {
+      // Sunset in the west - determine which side sees west based on flight direction
+      const sunsetBearing = 270; // West
+      const relativeBearing = (sunsetBearing - flightDirection + 360) % 360;
+      return relativeBearing < 180 ? rightSideSeats : leftSideSeats;
+    } else if (preference === 'landmarks' || preference === 'ocean') {
+      // For landmarks and ocean, prefer right side for most northern hemisphere routes
+      return flightDirection >= 45 && flightDirection <= 135 ? rightSideSeats : leftSideSeats;
+    }
+    return [...leftSideSeats, ...rightSideSeats]; // Both sides for other preferences
+  };
+  
+  // Process each preference to generate recommendations
+  const processedPreferences = viewPreferences.length > 0 ? viewPreferences : ['landmarks' as ViewPreference];
+  
+  for (const preference of processedPreferences) {
+    const optimalSide = getOptimalSide(preference);
+    let baseScore = 40; // Base score
+    let optimalViewTime: Date | undefined;
+    
+    // Set preference-specific scoring and timing
+    if (preference === 'sunrise') {
+      baseScore = 75;
+      optimalViewTime = sunrise;
+    } else if (preference === 'sunset') {
+      baseScore = 70;
+      optimalViewTime = sunset;
+    } else if (preference === 'landmarks') {
+      baseScore = 60;
+    } else if (preference === 'ocean') {
+      baseScore = 55;
+    }
+    
+    // Generate seat recommendations for each row
+    for (let row = 1; row <= totalRows; row++) {
+      for (const seatLetter of optimalSide) {
+        const reasons: string[] = [];
+        let seatScore = baseScore;
+        
+        // Check if it's a window seat
+        const isWindow = seatLetter === 'A' || seatLetter === 'F' || 
+                        (optimalSide.includes('C') && seatLetter === 'C') || 
+                        (optimalSide.includes('D') && seatLetter === 'D');
         
         if (isWindow) {
-          seatScore += 20;
-          reasons.push('Window seat');
+          seatScore += 25;
+          reasons.push('Window seat for optimal views');
+        } else {
+          seatScore -= 15; // Penalty for non-window seats
+          reasons.push('Aisle/middle seat - limited view');
         }
         
-        // Rows 6-20 are generally better (avoid wings)
+        // Row positioning scoring
         if (row >= 6 && row <= 20) {
-          seatScore += 10;
-          reasons.push('Clear wing view');
+          seatScore += 15;
+          reasons.push('Clear of wing obstruction');
+        } else if (row < 6) {
+          seatScore += 5;
+          reasons.push('Forward position');
+        } else {
+          seatScore -= 5;
+          reasons.push('Rear position');
         }
         
-        // Add some randomness for weather and other factors
-        seatScore += Math.floor(Math.random() * 10) - 5;
-        seatScore = Math.max(0, Math.min(100, seatScore));
+        // Preference-specific bonuses
+        if (preference === 'sunrise' && isWindow) {
+          reasons.push(`Perfect sunrise viewing at ${sunrise?.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) || 'early morning'}`);
+          seatScore += 10;
+        } else if (preference === 'sunset' && isWindow) {
+          reasons.push(`Excellent sunset viewing at ${sunset?.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) || 'evening'}`);
+          seatScore += 10;
+        } else if (preference === 'landmarks' && isWindow) {
+          reasons.push('Great views of geographic landmarks');
+          seatScore += 8;
+        } else if (preference === 'ocean' && isWindow) {
+          reasons.push('Stunning ocean and coastal views');
+          seatScore += 8;
+        }
         
-        recommendations.push({
-          seatNumber: `${row}${seatLetter}`,
-          score: seatScore,
-          reasons: [...reasons],
-          viewType: preference,
-          optimalViewTime
-        });
+        // Side-specific scoring
+        if (optimalSide === leftSideSeats && ['A', 'B', 'C'].includes(seatLetter)) {
+          reasons.push('Optimal side for your preferences');
+          seatScore += 10;
+        } else if (optimalSide === rightSideSeats && ['D', 'E', 'F'].includes(seatLetter)) {
+          reasons.push('Optimal side for your preferences');
+          seatScore += 10;
+        }
+        
+        // Add flight direction context
+        reasons.push(`Flight heading ${Math.round(flightDirection)}° - ${getDirectionName(flightDirection)}`);
+        
+        // Ensure score is within bounds
+        seatScore = Math.max(20, Math.min(100, seatScore));
+        
+        // Only include window seats in final recommendations for scenic views
+        if (isWindow || !['sunrise', 'sunset', 'landmarks', 'ocean'].includes(preference)) {
+          recommendations.push({
+            seatNumber: `${row}${seatLetter}`,
+            score: seatScore,
+            reasons: [...reasons],
+            viewType: preference,
+            optimalViewTime
+          });
+        }
       }
     }
   }
   
-  // Sort by score and return top recommendations
-  return recommendations.sort((a, b) => b.score - a.score).slice(0, 10);
+  // Sort by score and return top recommendations, prioritizing window seats
+  return recommendations
+    .sort((a, b) => {
+      // First prioritize by score
+      if (b.score !== a.score) return b.score - a.score;
+      // Then prioritize window seats
+      const aIsWindow = ['A', 'F'].includes(a.seatNumber.slice(-1));
+      const bIsWindow = ['A', 'F'].includes(b.seatNumber.slice(-1));
+      if (aIsWindow && !bIsWindow) return -1;
+      if (!aIsWindow && bIsWindow) return 1;
+      return 0;
+    })
+    .slice(0, 15); // Return more recommendations
+}
+
+function getDirectionName(bearing: number): string {
+  if (bearing >= 337.5 || bearing < 22.5) return 'North';
+  if (bearing >= 22.5 && bearing < 67.5) return 'Northeast';
+  if (bearing >= 67.5 && bearing < 112.5) return 'East';
+  if (bearing >= 112.5 && bearing < 157.5) return 'Southeast';
+  if (bearing >= 157.5 && bearing < 202.5) return 'South';
+  if (bearing >= 202.5 && bearing < 247.5) return 'Southwest';
+  if (bearing >= 247.5 && bearing < 292.5) return 'West';
+  if (bearing >= 292.5 && bearing < 337.5) return 'Northwest';
+  return 'Unknown';
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -136,65 +202,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const searchData = flightSearchSchema.parse(req.body);
       
-      // Enhanced city coordinate lookup with flexible matching
+      // Use shared city dataset for robust matching
       const findCityCoords = (cityName: string) => {
-        const normalized = cityName.toLowerCase().trim();
-        
-        // Direct lookup in existing coordinates
-        for (const [city, coords] of Object.entries(CITY_COORDINATES)) {
-          if (normalized.includes(city.toLowerCase()) || city.toLowerCase().includes(normalized)) {
-            return coords;
-          }
+        const found = findCityByNameOrCode(cityName);
+        if (found) {
+          return { lat: found.lat, lng: found.lng, timezone: "" };
         }
-        
-        // Extended city matching for common cities not in CITY_COORDINATES
-        const extendedCities: any = {
-          'tokyo': { lat: 35.6762, lng: 139.6503 },
-          'osaka': { lat: 34.6937, lng: 135.5023 },
-          'seoul': { lat: 37.5665, lng: 126.9780 },
-          'taipei': { lat: 25.0330, lng: 121.5654 },
-          'manila': { lat: 14.5995, lng: 120.9842 },
-          'jakarta': { lat: -6.2088, lng: 106.8456 },
-          'kuala lumpur': { lat: 3.1390, lng: 101.6869 },
-          'doha': { lat: 25.2854, lng: 51.5310 },
-          'abu dhabi': { lat: 24.4539, lng: 54.3773 },
-          'riyadh': { lat: 24.7136, lng: 46.6753 },
-          'tel aviv': { lat: 32.0853, lng: 34.7818 },
-          'johannesburg': { lat: -26.2041, lng: 28.0473 },
-          'cape town': { lat: -33.9249, lng: 18.4241 },
-          'vancouver': { lat: 49.2827, lng: -123.1207 },
-          'toronto': { lat: 43.6532, lng: -79.3832 },
-          'las vegas': { lat: 36.1699, lng: -115.1398 },
-          'denver': { lat: 39.7392, lng: -104.9903 },
-          'atlanta': { lat: 33.7490, lng: -84.3880 },
-          'dallas': { lat: 32.7767, lng: -96.7970 },
-          'houston': { lat: 29.7604, lng: -95.3698 },
-          'kolkata': { lat: 22.5726, lng: 88.3639 },
-          'calcutta': { lat: 22.5726, lng: 88.3639 },
-          'chennai': { lat: 13.0827, lng: 80.2707 },
-          'madras': { lat: 13.0827, lng: 80.2707 },
-          'pune': { lat: 18.5204, lng: 73.8567 },
-          'ahmedabad': { lat: 23.0225, lng: 72.5714 },
-          'jaipur': { lat: 26.9124, lng: 75.7873 },
-          'kochi': { lat: 9.9312, lng: 76.2673 },
-          'cochin': { lat: 9.9312, lng: 76.2673 },
-          'goa': { lat: 15.3804, lng: 73.8370 },
-          'zurich': { lat: 47.3769, lng: 8.5417 },
-          'vienna': { lat: 48.2082, lng: 16.3738 },
-          'barcelona': { lat: 41.3851, lng: 2.1734 },
-          'milan': { lat: 45.4642, lng: 9.1900 },
-          'munich': { lat: 48.1351, lng: 11.5820 },
-          'frankfurt': { lat: 50.1109, lng: 8.6821 },
-          'istanbul': { lat: 41.0082, lng: 28.9784 },
-          'constantinople': { lat: 41.0082, lng: 28.9784 }
-        };
-        
-        for (const [city, coords] of Object.entries(extendedCities)) {
-          if (normalized.includes(city) || city.includes(normalized)) {
-            return coords;
-          }
-        }
-        
         return null;
       };
 
@@ -304,8 +317,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return {
           flightNumber: sf.flightNumber,
           airline: sf.airline,
-          departureTime: sf.departureTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-          arrivalTime: sf.arrivalTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+          // Preserve full ISO strings so client can parse reliably
+          departureTime: sf.departureTime.toISOString(),
+          arrivalTime: sf.arrivalTime.toISOString(),
+          // Format readable time strings for display
+          departureTimeFormatted: sf.departureTime.toLocaleTimeString('en-US', { 
+            hour: '2-digit', 
+            minute: '2-digit',
+            hour12: true 
+          }),
+          arrivalTimeFormatted: sf.arrivalTime.toLocaleTimeString('en-US', { 
+            hour: '2-digit', 
+            minute: '2-digit',
+            hour12: true 
+          }),
           duration: sf.duration,
           price: sf.price,
           aircraft: sf.aircraft,
@@ -333,6 +358,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Generate seat recommendations for a specific flight
+  app.post("/api/flights/recommendations", async (req, res) => {
+    try {
+      const { flightData, flightPath, departure, destination } = req.body;
+      
+      if (!flightData || !departure || !destination) {
+        return res.status(400).json({ message: "Missing required flight data" });
+      }
+
+      // Get coordinates for the flight route
+      const depCoords = findCityByNameOrCode(departure);
+      const destCoords = findCityByNameOrCode(destination);
+      
+      if (!depCoords || !destCoords) {
+        return res.status(400).json({ message: "Invalid departure or destination cities" });
+      }
+
+      // Calculate flight direction and path for this specific flight
+      const flightDirection = calculateFlightDirection(
+        { lat: depCoords.lat, lng: depCoords.lng }, 
+        { lat: destCoords.lat, lng: destCoords.lng }
+      );
+      
+      // Use flight departure time if available
+      const flightTime = flightData.departureTime ? new Date(flightData.departureTime) : new Date();
+      
+      // Calculate sun times for this flight
+      const sunTimes = calculateSunPosition(
+        (depCoords.lat + destCoords.lat) / 2, 
+        (depCoords.lng + destCoords.lng) / 2, 
+        flightTime
+      );
+      
+      // Create enhanced flight path data
+      const enhancedFlightPath = {
+        ...flightPath,
+        ...sunTimes,
+        flightDirection,
+        departureCoordinates: `${depCoords.lat},${depCoords.lng}`,
+        destinationCoordinates: `${destCoords.lat},${destCoords.lng}`,
+      };
+
+      // Analyze scenic views for this specific flight
+      const scenicAnalysis = analyzeScenicViewsForFlight(
+        flightData, 
+        { lat: depCoords.lat, lng: depCoords.lng }, 
+        { lat: destCoords.lat, lng: destCoords.lng }, 
+        flightTime.toISOString().split('T')[0]
+      );
+
+      // Generate seat recommendations based on scenic views
+      const viewPreferences = scenicAnalysis.views || ['landmarks'];
+      const seatRecommendations = generateSeatRecommendations(
+        enhancedFlightPath,
+        viewPreferences,
+        flightTime,
+        flightDirection
+      );
+
+      res.json({
+        recommendations: seatRecommendations,
+        scenicAnalysis,
+        flightDirection,
+        enhancedFlightPath
+      });
+      
+    } catch (error) {
+      console.error("Generate recommendations error:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
   // Get flight details by ID
   app.get("/api/flights/:id", async (req, res) => {
     try {
@@ -355,14 +452,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get supported cities
+  // Get supported cities from shared city data
   app.get("/api/cities", async (req, res) => {
-    const cities = Object.keys(CITY_COORDINATES).map(city => ({
-      name: city.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' '),
-      value: city
-    }));
-    res.json(cities);
+    try {
+      // Use the shared city dataset which is more comprehensive
+      const { cities } = await import('@shared/city-data');
+      const cityList = cities.slice(0, 100).map(city => ({
+        name: city.name,
+        value: city.name.toLowerCase()
+      }));
+      res.json(cityList);
+    } catch (error) {
+      console.error("Get cities error:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
   });
+
+  // Register additional API endpoints
+  registerAdditionalRoutes(app);
 
   const httpServer = createServer(app);
   return httpServer;
@@ -473,61 +580,213 @@ function analyzeScenicViewsForFlight(flight: any, depCoords: any, destCoords: an
     score += isLongHaul ? 25 : 15;
   }
 
-  // LANDMARKS ANALYSIS - Based on geographic features along route
-  const landmarkRoutes = [
-    // European Alps
-    { dep: ['europe'], dest: ['europe'], landmarks: ['Swiss Alps', 'Mont Blanc', 'Matterhorn'], score: 25,
-      condition: (d: any, dest: any) => (Math.abs(d.lat - 46) < 8 && d.lng > 6 && d.lng < 14) || (Math.abs(dest.lat - 46) < 8 && dest.lng > 6 && dest.lng < 14),
-      description: 'Snow-capped Alpine peaks and glacial valleys' },
-    
-    // Himalayas - India/Nepal/Tibet routes
-    { dep: ['south asia'], dest: ['south asia', 'southeast asia'], landmarks: ['Himalayas', 'Mount Everest', 'K2'], score: 30,
-      condition: (d: any, dest: any) => (d.lat > 27 && d.lat < 36 && d.lng > 75 && d.lng < 90) || (dest.lat > 27 && dest.lat < 36 && dest.lng > 75 && dest.lng < 90),
-      description: 'World\'s highest mountain peaks and dramatic ridgelines' },
-    
-    // Rocky Mountains - North America
-    { dep: ['north america'], dest: ['north america'], landmarks: ['Rocky Mountains', 'Grand Canyon'], score: 22,
-      condition: (d: any, dest: any) => (Math.abs(d.lng + 105) < 20 && d.lat > 35) || (Math.abs(dest.lng + 105) < 20 && dest.lat > 35),
-      description: 'Rugged mountain ranges and desert canyons' },
-    
-    // Mediterranean Sea
-    { dep: ['europe'], dest: ['europe', 'north africa'], landmarks: ['Mediterranean Sea', 'Greek Islands', 'Italian Coastline'], score: 18,
-      condition: (d: any, dest: any) => (d.lat > 30 && d.lat < 45 && d.lng > -5 && d.lng < 35),
-      description: 'Turquoise waters, islands, and historic coastlines' },
-    
-    // Arabian Desert & Persian Gulf
-    { dep: ['middle east'], dest: ['middle east', 'south asia'], landmarks: ['Arabian Desert', 'Persian Gulf', 'Dubai Skyline'], score: 20,
-      condition: (d: any, dest: any) => (d.lat > 20 && d.lat < 35 && d.lng > 40 && d.lng < 60),
-      description: 'Vast desert landscapes and modern city skylines' },
-    
-    // Pacific Island Chains
-    { dep: ['oceania', 'north america'], dest: ['asia', 'oceania'], landmarks: ['Pacific Islands', 'Coral Reefs'], score: 25,
-      condition: (d: any, dest: any) => Math.abs(d.lng - dest.lng) > 100 && ((d.lng > 140 && d.lng < 180) || (dest.lng > 140 && dest.lng < 180)),
-      description: 'Tropical islands and coral atolls in deep blue ocean' },
-    
-    // Iceland & Greenland
-    { dep: ['europe', 'north america'], dest: ['europe', 'north america'], landmarks: ['Iceland Glaciers', 'Greenland Ice Sheet'], score: 28,
-      condition: (d: any, dest: any) => (d.lat > 60 && Math.abs(d.lng + 20) < 30) || (dest.lat > 60 && Math.abs(dest.lng + 20) < 30),
-      description: 'Glaciers, fjords, and pristine Arctic landscapes' },
-    
-    // Andes Mountains
-    { dep: ['south america'], dest: ['south america'], landmarks: ['Andes Mountains', 'Patagonia'], score: 24,
-      condition: (d: any, dest: any) => (d.lng < -60 && Math.abs(d.lat) > 10) || (dest.lng < -60 && Math.abs(dest.lat) > 10),
-      description: 'Dramatic mountain peaks and Patagonian wilderness' }
-  ];
+  // Enhanced geographic features analysis based on coordinates
+  const analyzeGeographicFeatures = (depCoords: any, destCoords: any) => {
+    const features = [];
+    const midLat = (depCoords.lat + destCoords.lat) / 2;
+    const midLng = (depCoords.lng + destCoords.lng) / 2;
 
+    // Mountain ranges detection
+    if (isInMountainRange(depCoords, destCoords)) {
+      features.push({
+        type: 'mountains',
+        score: 25,
+        landmarks: getMountainLandmarks(midLat, midLng),
+        description: 'Mountain ranges with peaks and valleys'
+      });
+    }
+
+    // Ocean/coastline detection
+    if (isOceanRoute(depCoords, destCoords)) {
+      features.push({
+        type: 'ocean',
+        score: 20,
+        landmarks: getOceanLandmarks(midLat, midLng),
+        description: 'Ocean views and coastal features'
+      });
+    }
+
+    // Desert regions
+    if (isDesertRoute(depCoords, destCoords)) {
+      features.push({
+        type: 'desert',
+        score: 18,
+        landmarks: getDesertLandmarks(midLat, midLng),
+        description: 'Desert landscapes and geological formations'
+      });
+    }
+
+    // Major cities
+    if (isUrbanRoute(depCoords, destCoords)) {
+      features.push({
+        type: 'city',
+        score: 15,
+        landmarks: getCityLandmarks(midLat, midLng),
+        description: 'Urban areas and metropolitan skylines'
+      });
+    }
+
+    // Polar/Arctic regions
+    if (isPolarRoute(depCoords, destCoords)) {
+      features.push({
+        type: 'glaciers',
+        score: 30,
+        landmarks: getPolarLandmarks(midLat, midLng),
+        description: 'Arctic landscapes and ice formations'
+      });
+    }
+
+    // Forest regions
+    if (isForestRoute(depCoords, destCoords)) {
+      features.push({
+        type: 'forests',
+        score: 16,
+        landmarks: getForestLandmarks(midLat, midLng),
+        description: 'Forest canopies and wilderness areas'
+      });
+    }
+
+    // River systems
+    if (isRiverRoute(depCoords, destCoords)) {
+      features.push({
+        type: 'rivers',
+        score: 14,
+        landmarks: getRiverLandmarks(midLat, midLng),
+        description: 'River valleys and waterway systems'
+      });
+    }
+
+    // Island chains
+    if (isIslandRoute(depCoords, destCoords)) {
+      features.push({
+        type: 'islands',
+        score: 22,
+        landmarks: getIslandLandmarks(midLat, midLng),
+        description: 'Island chains and archipelagos'
+      });
+    }
+
+    return features;
+  };
+
+  // Helper functions for geographic detection
+  const isInMountainRange = (dep: any, dest: any) => {
+    // Alps, Himalayas, Rockies, Andes, etc.
+    return (dep.lat > 40 && dep.lat < 50 && dep.lng > 5 && dep.lng < 15) || // Alps
+           (dep.lat > 27 && dep.lat < 36 && dep.lng > 75 && dep.lng < 90) || // Himalayas
+           (dep.lat > 35 && dep.lat < 50 && dep.lng > -120 && dep.lng < -100) || // Rockies
+           (dep.lat < -10 && dep.lng < -60); // Andes
+  };
+
+  const isOceanRoute = (dep: any, dest: any) => {
+    const distance = Math.abs(dest.lng - dep.lng);
+    return distance > 30; // Likely crosses ocean
+  };
+
+  const isDesertRoute = (dep: any, dest: any) => {
+    const midLat = (dep.lat + dest.lat) / 2;
+    const midLng = (dep.lng + dest.lng) / 2;
+    // Sahara, Arabian, Australian, American Southwest deserts
+    return (midLat > 15 && midLat < 35 && midLng > -10 && midLng < 60) || // Sahara/Arabian
+           (midLat > -30 && midLat < -20 && midLng > 120 && midLng < 150) || // Australian
+           (midLat > 30 && midLat < 40 && midLng > -115 && midLng < -100); // US Southwest
+  };
+
+  const isUrbanRoute = (dep: any, dest: any) => {
+    // Check if route passes through major urban corridors
+    return true; // Most flights pass through or over urban areas
+  };
+
+  const isPolarRoute = (dep: any, dest: any) => {
+    return Math.abs(dep.lat) > 60 || Math.abs(dest.lat) > 60;
+  };
+
+  const isForestRoute = (dep: any, dest: any) => {
+    const midLat = (dep.lat + dest.lat) / 2;
+    const midLng = (dep.lng + dest.lng) / 2;
+    // Amazon, Siberian, Canadian, Congo forests
+    return (midLat > -10 && midLat < 10 && midLng > -70 && midLng < -50) || // Amazon
+           (midLat > 50 && midLat < 70 && midLng > 60 && midLng < 120) || // Siberian
+           (midLat > 45 && midLat < 60 && midLng > -140 && midLng < -60); // Canadian
+  };
+
+  const isRiverRoute = (dep: any, dest: any) => {
+    // Check for major river systems like Nile, Amazon, Mississippi, etc.
+    return Math.abs(dep.lat - dest.lat) > 10; // Long routes likely cross rivers
+  };
+
+  const isIslandRoute = (dep: any, dest: any) => {
+    const midLat = (dep.lat + dest.lat) / 2;
+    const midLng = (dep.lng + dest.lng) / 2;
+    // Pacific islands, Caribbean, Mediterranean islands
+    return (midLat > -30 && midLat < 30 && midLng > 120 && midLng < -120) || // Pacific
+           (midLat > 10 && midLat < 30 && midLng > -90 && midLng < -60); // Caribbean
+  };
+
+  // Dynamic landmark generation functions
+  const getMountainLandmarks = (lat: number, lng: number) => {
+    if (lat > 40 && lat < 50 && lng > 5 && lng < 15) return ['Swiss Alps', 'Mont Blanc', 'Matterhorn'];
+    if (lat > 27 && lat < 36 && lng > 75 && lng < 90) return ['Himalayas', 'Mount Everest', 'Annapurna'];
+    if (lat > 35 && lat < 50 && lng > -120 && lng < -100) return ['Rocky Mountains', 'Grand Teton', 'Mount Elbert'];
+    if (lat < -10 && lng < -60) return ['Andes Mountains', 'Aconcagua', 'Patagonian Peaks'];
+    return ['Mountain Peaks', 'Alpine Valleys'];
+  };
+
+  const getOceanLandmarks = (lat: number, lng: number) => {
+    if (lng > -30 && lng < 50 && lat > 30 && lat < 50) return ['Mediterranean Sea', 'Greek Islands', 'Gibraltar'];
+    if (lng > 120 || lng < -120) return ['Pacific Ocean', 'Island Chains', 'Coral Atolls'];
+    if (lng > -90 && lng < -30) return ['Atlantic Ocean', 'Caribbean Islands', 'Bermuda Triangle'];
+    return ['Ocean Views', 'Coastal Features'];
+  };
+
+  const getDesertLandmarks = (lat: number, lng: number) => {
+    if (lat > 15 && lat < 35 && lng > 25 && lng < 60) return ['Arabian Desert', 'Sahara Dunes', 'Empty Quarter'];
+    if (lat > 30 && lat < 40 && lng > -115 && lng < -100) return ['Mojave Desert', 'Grand Canyon', 'Monument Valley'];
+    if (lat > -30 && lat < -20 && lng > 120 && lng < 150) return ['Australian Outback', 'Uluru', 'Great Victoria Desert'];
+    return ['Desert Landscapes', 'Sand Dunes'];
+  };
+
+  const getCityLandmarks = (lat: number, lng: number) => {
+    if (lat > 40 && lat < 45 && lng > -75 && lng < -70) return ['New York Skyline', 'Manhattan', 'Statue of Liberty'];
+    if (lat > 51 && lat < 52 && lng > -1 && lng < 1) return ['London', 'Thames River', 'Tower Bridge'];
+    if (lat > 35 && lat < 36 && lng > 139 && lng < 140) return ['Tokyo', 'Mount Fuji', 'Tokyo Bay'];
+    return ['Urban Skylines', 'Metropolitan Areas'];
+  };
+
+  const getPolarLandmarks = (lat: number, lng: number) => {
+    if (lat > 60) return ['Arctic Ice', 'Greenland Glaciers', 'Northern Lights'];
+    if (lat < -60) return ['Antarctic Ice', 'Icebergs', 'Southern Lights'];
+    return ['Ice Formations', 'Polar Landscapes'];
+  };
+
+  const getForestLandmarks = (lat: number, lng: number) => {
+    if (lat > -10 && lat < 10 && lng > -70 && lng < -50) return ['Amazon Rainforest', 'River Meanders', 'Canopy Views'];
+    if (lat > 50 && lat < 70 && lng > 60 && lng < 120) return ['Siberian Taiga', 'Forest Expanse', 'Lake Baikal'];
+    return ['Forest Canopy', 'Wilderness Areas'];
+  };
+
+  const getRiverLandmarks = (lat: number, lng: number) => {
+    if (lat > 25 && lat < 32 && lng > 30 && lng < 35) return ['Nile River', 'River Delta', 'Ancient Temples'];
+    if (lat > 30 && lat < 40 && lng > -95 && lng < -85) return ['Mississippi River', 'River Meanders', 'Flood Plains'];
+    return ['River Systems', 'Valley Views'];
+  };
+
+  const getIslandLandmarks = (lat: number, lng: number) => {
+    if (lat > 10 && lat < 30 && lng > -90 && lng < -60) return ['Caribbean Islands', 'Coral Reefs', 'Tropical Beaches'];
+    if (lat > -30 && lat < 30 && lng > 120 || lng < -120) return ['Pacific Islands', 'Atolls', 'Volcanic Islands'];
+    return ['Island Chains', 'Archipelagos'];
+  };
+
+  // Analyze geographic features using the new dynamic system
+  const geographicFeatures = analyzeGeographicFeatures(depCoords, destCoords);
   let identifiedLandmarks: string[] = [];
   let landmarkDescriptions: string[] = [];
 
-  landmarkRoutes.forEach(route => {
-    if (route.dep.includes(depRegion) && route.dest.includes(destRegion)) {
-      if (!route.condition || route.condition(depCoords, destCoords)) {
-        if (!views.includes('landmarks')) views.push('landmarks');
-        score += route.score;
-        identifiedLandmarks = identifiedLandmarks.concat(route.landmarks);
-        landmarkDescriptions.push(route.description);
-      }
-    }
+  geographicFeatures.forEach(feature => {
+    if (!views.includes(feature.type)) views.push(feature.type);
+    score += feature.score;
+    identifiedLandmarks = identifiedLandmarks.concat(feature.landmarks);
+    landmarkDescriptions.push(feature.description);
   });
 
   // Default landmarks for continental flights
@@ -559,4 +818,247 @@ function analyzeScenicViewsForFlight(flight: any, depCoords: any, destCoords: an
     sunriseTime: sunriseWindow ? `${depHour.toString().padStart(2, '0')}:${depMinutes.toString().padStart(2, '0')}` : null,
     sunsetTime: sunsetWindow ? `${depHour >= 17 ? depHour : arrHour}:00` : null
   };
+}
+
+// ----------------- New API per requirements -----------------
+
+// In-memory alerts store (MVP)
+type SeatAlert = {
+  id: string;
+  flightNumber: string;
+  aircraft: string;
+  from: string;
+  to: string;
+  date: string; // YYYY-MM-DD
+  seats: string[]; // explicit seat numbers
+  notified?: boolean;
+  createdAt: Date;
+};
+
+const alerts: Map<string, SeatAlert> = new Map();
+
+// GET /api/flights?from=&to=&date=
+function registerAdditionalRoutes(app: Express) {
+  app.get("/api/flights", async (req, res) => {
+    try {
+      const from = String(req.query.from || "");
+      const to = String(req.query.to || "");
+      const date = String(req.query.date || "");
+      if (!from || !to || !date) {
+        return res.status(400).json({ message: "Missing required query params: from, to, date" });
+      }
+
+      const flights = await flightScraper.getFlights({ departure: from, destination: to, date });
+
+      const dep = findCityByNameOrCode(from);
+      const dest = findCityByNameOrCode(to);
+      if (!dep || !dest) {
+        return res.status(400).json({ message: "Unknown city(s)" });
+      }
+
+      const enriched = flights.map((sf) => {
+        const scenic = analyzeScenicViewsForFlight(sf, { lat: dep.lat, lng: dep.lng }, { lat: dest.lat, lng: dest.lng }, date);
+        return {
+          flightNumber: sf.flightNumber,
+          airline: sf.airline,
+          departure: from,
+          destination: to,
+          departureTime: sf.departureTime.toISOString(),
+          arrivalTime: sf.arrivalTime.toISOString(),
+          // Format readable time strings for display
+          departureTimeFormatted: sf.departureTime.toLocaleTimeString('en-US', { 
+            hour: '2-digit', 
+            minute: '2-digit',
+            hour12: true 
+          }),
+          arrivalTimeFormatted: sf.arrivalTime.toLocaleTimeString('en-US', { 
+            hour: '2-digit', 
+            minute: '2-digit',
+            hour12: true 
+          }),
+          duration: sf.duration,
+          price: sf.price,
+          aircraft: sf.aircraft,
+          stops: sf.stops,
+          scenicViews: scenic.views,
+          scenicScore: scenic.score,
+          bestViewingSide: scenic.side,
+        };
+      });
+
+      res.json({ flights: enriched });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ message: "Internal error" });
+    }
+  });
+
+  // GET /api/seats?flightNumber=&aircraft=&from=&to=&date=
+  app.get("/api/seats", async (req, res) => {
+    const flightNumber = String(req.query.flightNumber || "");
+    const aircraft = String(req.query.aircraft || "");
+    const from = String(req.query.from || "");
+    const to = String(req.query.to || "");
+    const date = String(req.query.date || "");
+    if (!flightNumber || !aircraft || !from || !to || !date) {
+      return res.status(400).json({ message: "Missing required query params" });
+    }
+
+    const dep = findCityByNameOrCode(from); 
+    const dest = findCityByNameOrCode(to);
+    if (!dep || !dest) return res.status(400).json({ message: "Unknown city(s)" });
+
+    // Build seat map
+    const direction = calculateFlightDirection({ lat: dep.lat, lng: dep.lng }, { lat: dest.lat, lng: dest.lng });
+    const bestSide = getBestSideByDirection(direction);
+    const map = buildSeatMap(aircraft);
+    const availability = generateAvailabilityForFlight(flightNumber, date);
+
+    const scenicSeats = new Set<string>();
+    for (let row = 6; row <= Math.min(20, map.totalRows); row++) {
+      const sideLetters = bestSide === 'left' ? map.left : map.right;
+      scenicSeats.add(`${row}${sideLetters[0]}`);
+      scenicSeats.add(`${row}${sideLetters[sideLetters.length - 1]}`);
+    }
+
+    const seats = [] as Array<{ seatNumber: string; available: boolean; scenic: boolean; reasons: string[] }>;
+    for (let row = 1; row <= map.totalRows; row++) {
+      for (const letter of map.seats) {
+        const seatNumber = `${row}${letter}`;
+        const isScenic = scenicSeats.has(seatNumber);
+        const available = availability.has(seatNumber);
+        const reasons: string[] = [];
+        if (isScenic) reasons.push("Window seat on scenic side");
+        if (row >= 6 && row <= 20) reasons.push("Clear of wings");
+        seats.push({ seatNumber, available, scenic: isScenic, reasons });
+      }
+    }
+
+    res.json({
+      flightNumber,
+      aircraft,
+      from,
+      to,
+      date,
+      scenicSide: bestSide,
+      seats,
+    });
+  });
+
+  // Alerts CRUD
+  app.post("/api/alerts", (req, res) => {
+    const body = req.body as Partial<SeatAlert> & { seats?: string[] };
+    const required = ["flightNumber", "aircraft", "from", "to", "date"] as const;
+    for (const key of required) {
+      if (!body[key]) return res.status(400).json({ message: `Missing ${key}` });
+    }
+    const id = cryptoRandomId();
+    const alert: SeatAlert = {
+      id,
+      flightNumber: body.flightNumber!,
+      aircraft: body.aircraft!,
+      from: body.from!,
+      to: body.to!,
+      date: body.date!,
+      seats: body.seats && body.seats.length > 0 ? body.seats : [],
+      createdAt: new Date(),
+    };
+    alerts.set(id, alert);
+    res.json(alert);
+  });
+
+  app.get("/api/alerts", (_req, res) => {
+    res.json({ alerts: Array.from(alerts.values()) });
+  });
+
+  app.delete("/api/alerts/:id", (req, res) => {
+    alerts.delete(req.params.id);
+    res.json({ ok: true });
+  });
+
+  // Cron task every 5 minutes
+  cron.schedule("*/5 * * * *", async () => {
+    for (const alert of Array.from(alerts.values())) {
+      try {
+        const dep = findCityByNameOrCode(alert.from)!;
+        const dest = findCityByNameOrCode(alert.to)!;
+        const map = buildSeatMap(alert.aircraft);
+        const availability = generateAvailabilityForFlight(alert.flightNumber, alert.date);
+        const direction = calculateFlightDirection({ lat: dep.lat, lng: dep.lng }, { lat: dest.lat, lng: dest.lng });
+        const bestSide = getBestSideByDirection(direction);
+
+        const scenicSeatSet = new Set<string>();
+        for (let row = 6; row <= Math.min(20, map.totalRows); row++) {
+          const sideLetters = bestSide === 'left' ? map.left : map.right;
+          scenicSeatSet.add(`${row}${sideLetters[0]}`);
+          scenicSeatSet.add(`${row}${sideLetters[sideLetters.length - 1]}`);
+        }
+
+        // Determine watch list
+        const watch = alert.seats.length > 0 ? alert.seats : Array.from(scenicSeatSet);
+        const availableScenic = watch.filter((s: string) => scenicSeatSet.has(s) && availability.has(s));
+        if (availableScenic.length > 0 && !alert.notified) {
+          alert.notified = true;
+          console.log(`[ALERT] Scenic seats now available for ${alert.flightNumber} on ${alert.date}: ${availableScenic.join(", ")}`);
+        }
+      } catch (e) {
+        console.error("Alert check failed", e);
+      }
+    }
+  });
+}
+
+// Helpers
+function cryptoRandomId() {
+  return Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
+}
+
+function getBestSideByDirection(bearing: number): 'left' | 'right' | 'both' {
+  // Simple rule: eastbound -> right, westbound -> left, others both
+  if (bearing >= 45 && bearing <= 135) return 'right';
+  if (bearing >= 225 && bearing <= 315) return 'left';
+  return 'both';
+}
+
+function buildSeatMap(aircraft: string) {
+  const lower = (aircraft || '').toLowerCase();
+  if (lower.includes('a380')) {
+    return { totalRows: 40, seats: ['A','B','C','D','E','F','G','H','J'], left: ['A','B','C'], right: ['G','H','J'] };
+  }
+  if (lower.includes('777')) {
+    return { totalRows: 35, seats: ['A','B','C','D','E','F','G','H','J'], left: ['A','B','C'], right: ['G','H','J'] };
+  }
+  if (lower.includes('a350')) {
+    return { totalRows: 32, seats: ['A','B','C','D','E','F','G','H','J'], left: ['A','B','C'], right: ['G','H','J'] };
+  }
+  if (lower.includes('a320') || lower.includes('a321')) {
+    return { totalRows: 28, seats: ['A','B','C','D','E','F'], left: ['A','B','C'], right: ['D','E','F'] };
+  }
+  // default 737
+  return { totalRows: 30, seats: ['A','B','C','D','E','F'], left: ['A','B','C'], right: ['D','E','F'] };
+}
+
+function generateAvailabilityForFlight(flightNumber: string, date: string): Set<string> {
+  // deterministic pseudo-random from seed
+  const seed = `${flightNumber}-${date}`;
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const rand = () => {
+    h += 0x6D2B79F5;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  const set = new Set<string>();
+  const map = buildSeatMap("B737"); // shape only
+  for (let row = 1; row <= map.totalRows; row++) {
+    for (const letter of map.seats) {
+      if (rand() > 0.3) set.add(`${row}${letter}`); // ~70% available
+    }
+  }
+  return set;
 }

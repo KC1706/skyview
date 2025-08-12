@@ -22,12 +22,12 @@ export interface FlightSearchParams {
 }
 
 export class FlightScraper {
-  private browser: puppeteer.Browser | null = null;
+  private browser: any | null = null;
 
   async initialize() {
     if (!this.browser) {
       this.browser = await puppeteer.launch({
-        headless: 'new',
+        headless: true,
         args: [
           '--no-sandbox',
           '--disable-setuid-sandbox',
@@ -127,18 +127,35 @@ export class FlightScraper {
       // Simulated API response with realistic flight data
       const mockApiData = this.generateRealisticFlightData(depCode, destCode, params.date);
       
-      return mockApiData.map(flight => ({
-        flightNumber: flight.flightNumber,
-        airline: flight.airline,
-        departure: params.departure,
-        destination: params.destination,
-        departureTime: new Date(`${params.date}T${flight.departureTime}`),
-        arrivalTime: new Date(`${params.date}T${flight.arrivalTime}`),
-        duration: flight.duration,
-        price: flight.price,
-        aircraft: flight.aircraft,
-        stops: flight.stops
-      }));
+      return mockApiData.map(flight => {
+        // Ensure proper date format for Date constructor
+        const dateStr = params.date.includes('T') ? params.date.split('T')[0] : params.date;
+        
+        const depDateTime = new Date(`${dateStr}T${flight.departureTime}:00`);
+        const arrDateTime = new Date(`${dateStr}T${flight.arrivalTime}:00`);
+        
+        // Validate the dates
+        if (isNaN(depDateTime.getTime()) || isNaN(arrDateTime.getTime())) {
+          console.error(`Invalid date created: ${dateStr}T${flight.departureTime}:00 or ${dateStr}T${flight.arrivalTime}:00`);
+          throw new Error(`Invalid date format: ${params.date}`);
+        }
+        
+        return {
+          flightNumber: flight.flightNumber,
+          airline: flight.airline,
+          departure: params.departure,
+          destination: params.destination,
+          departureTime: depDateTime,
+          arrivalTime: arrDateTime,
+          duration: flight.duration,
+          price: flight.price,
+          aircraft: flight.aircraft,
+          stops: flight.stops
+        };
+      }).filter(flight => {
+        // Additional safety check
+        return !isNaN(flight.departureTime.getTime()) && !isNaN(flight.arrivalTime.getTime());
+      });
     } catch (error) {
       console.error('API flight fetch error:', error);
       return [];
@@ -201,18 +218,32 @@ export class FlightScraper {
       
       await page.close();
       
-      return flightData.map(flight => ({
-        flightNumber: flight.flightNumber,
-        airline: flight.airline,
-        departure: params.departure,
-        destination: params.destination,
-        departureTime: new Date(`${params.date}T${flight.departureTime}`),
-        arrivalTime: new Date(`${params.date}T${flight.arrivalTime}`),
-        duration: flight.duration,
-        price: flight.price,
-        aircraft: 'Boeing 737-800',
-        stops: flight.stops
-      }));
+      return flightData.map((flight: any) => {
+        // Ensure proper date format for Date constructor
+        const dateStr = params.date.includes('T') ? params.date.split('T')[0] : params.date;
+        
+        const depDateTime = new Date(`${dateStr}T${flight.departureTime}:00`);
+        const arrDateTime = new Date(`${dateStr}T${flight.arrivalTime}:00`);
+        
+        // Validate the dates
+        if (isNaN(depDateTime.getTime()) || isNaN(arrDateTime.getTime())) {
+          console.error(`Invalid date created: ${dateStr}T${flight.departureTime}:00 or ${dateStr}T${flight.arrivalTime}:00`);
+          return null;
+        }
+        
+        return {
+          flightNumber: flight.flightNumber,
+          airline: flight.airline,
+          departure: params.departure,
+          destination: params.destination,
+          departureTime: depDateTime,
+          arrivalTime: arrDateTime,
+          duration: flight.duration,
+          price: flight.price,
+          aircraft: 'Boeing 737-800',
+          stops: flight.stops
+        };
+      }).filter(flight => flight !== null);
       
     } catch (error) {
       console.error('MakeMyTrip scraping error:', error);
@@ -269,18 +300,32 @@ export class FlightScraper {
       
       await page.close();
       
-      return flightData.map(flight => ({
-        flightNumber: flight.flightNumber,
-        airline: flight.airline,
-        departure: params.departure,
-        destination: params.destination,
-        departureTime: new Date(`${params.date}T${flight.departureTime}`),
-        arrivalTime: new Date(`${params.date}T${flight.arrivalTime}`),
-        duration: flight.duration,
-        price: flight.price,
-        aircraft: 'Boeing 737-800',
-        stops: flight.stops
-      }));
+      return flightData.map((flight: any) => {
+        // Ensure proper date format for Date constructor
+        const dateStr = params.date.includes('T') ? params.date.split('T')[0] : params.date;
+        
+        const depDateTime = new Date(`${dateStr}T${flight.departureTime}:00`);
+        const arrDateTime = new Date(`${dateStr}T${flight.arrivalTime}:00`);
+        
+        // Validate the dates
+        if (isNaN(depDateTime.getTime()) || isNaN(arrDateTime.getTime())) {
+          console.error(`Invalid date created: ${dateStr}T${flight.departureTime}:00 or ${dateStr}T${flight.arrivalTime}:00`);
+          return null;
+        }
+        
+        return {
+          flightNumber: flight.flightNumber,
+          airline: flight.airline,
+          departure: params.departure,
+          destination: params.destination,
+          departureTime: depDateTime,
+          arrivalTime: arrDateTime,
+          duration: flight.duration,
+          price: flight.price,
+          aircraft: 'Boeing 737-800',
+          stops: flight.stops
+        };
+      }).filter(flight => flight !== null);
       
     } catch (error) {
       console.error('Kayak scraping error:', error);
@@ -452,18 +497,32 @@ export class FlightScraper {
       const destCode = this.getCityCode(params.destination);
       const mockData = this.generateRealisticFlightData(depCode, destCode, params.date);
       
-      flights = mockData.map(flight => ({
-        flightNumber: flight.flightNumber,
-        airline: flight.airline,
-        departure: params.departure,
-        destination: params.destination,
-        departureTime: new Date(`${params.date}T${flight.departureTime}`),
-        arrivalTime: new Date(`${params.date}T${flight.arrivalTime}`),
-        duration: flight.duration,
-        price: flight.price,
-        aircraft: flight.aircraft,
-        stops: flight.stops
-      }));
+      flights = mockData.map(flight => {
+        // Ensure proper date format for Date constructor
+        const dateStr = params.date.includes('T') ? params.date.split('T')[0] : params.date;
+        
+        const depDateTime = new Date(`${dateStr}T${flight.departureTime}:00`);
+        const arrDateTime = new Date(`${dateStr}T${flight.arrivalTime}:00`);
+        
+        // Validate the dates
+        if (isNaN(depDateTime.getTime()) || isNaN(arrDateTime.getTime())) {
+          console.error(`Invalid date created: ${dateStr}T${flight.departureTime}:00 or ${dateStr}T${flight.arrivalTime}:00`);
+          return null;
+        }
+        
+        return {
+          flightNumber: flight.flightNumber,
+          airline: flight.airline,
+          departure: params.departure,
+          destination: params.destination,
+          departureTime: depDateTime,
+          arrivalTime: arrDateTime,
+          duration: flight.duration,
+          price: flight.price,
+          aircraft: flight.aircraft,
+          stops: flight.stops
+        };
+      }).filter(flight => flight !== null);
       
       console.log(`Generated ${flights.length} realistic flights`);
       return flights;

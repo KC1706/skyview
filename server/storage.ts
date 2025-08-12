@@ -33,7 +33,13 @@ export class MemStorage implements IStorage {
       ...insertFlight, 
       id,
       createdAt: new Date(),
-      arrivalTime: insertFlight.arrivalTime || null
+      arrivalTime: insertFlight.arrivalTime || null,
+      duration: insertFlight.duration || null,
+      flightNumber: insertFlight.flightNumber || null,
+      airline: insertFlight.airline || null,
+      aircraft: insertFlight.aircraft || null,
+      price: insertFlight.price || null,
+      stops: insertFlight.stops || null
     };
     this.flights.set(id, flight);
     return flight;
