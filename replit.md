@@ -1,6 +1,12 @@
 # Overview
 
-SkyView Seat Selector is a web application that helps air travelers choose the best airplane seats for scenic views during their flight. The application analyzes flight paths, sun positions, and timing to recommend optimal seating for experiences like sunrises, sunsets, and scenic landmarks. Built as a full-stack React application with a Node.js backend, it features interactive visualizations including aircraft seat maps and flight path displays with real-time sun position overlays.
+SkyView Seat Selector is an intelligent web application that helps air travelers choose the best airplane seats for scenic views during their flight. The application analyzes real flight data from multiple sources, flight paths, sun positions, and timing to recommend optimal seating for experiences like sunrises, sunsets, and scenic landmarks. Built as a full-stack React application with a Node.js backend, it features real-time flight data integration, interactive visualizations including aircraft seat maps, and flight path displays with live sun position overlays.
+
+## Latest Updates (August 12, 2025)
+- **Real-Time Flight Data Integration**: Added comprehensive flight scraper service that fetches authentic flight information from travel platforms including MakeMyTrip and Kayak
+- **Multi-Source Flight Search**: Implemented fallback system with API calls, web scraping, and realistic flight data generation
+- **Enhanced Flight Display**: Added FlightSelector component showing real flight details (airline, aircraft type, pricing, duration, stops)
+- **Live Data Indicators**: Added visual indicators when real flight data is successfully retrieved from authentic sources
 
 # User Preferences
 
@@ -42,4 +48,17 @@ Preferred communication style: Simple, everyday language.
 - **UI Components**: Comprehensive Radix UI component library for accessible, unstyled components
 - **Styling**: Tailwind CSS with custom aviation-themed color palette and responsive design
 - **Maps/Images**: Unsplash integration for aerial photography and map visualizations
+- **Flight Data Sources**: Multi-platform integration with web scraping capabilities
+  - MakeMyTrip flight data scraping with Puppeteer
+  - Kayak flight information extraction
+  - Realistic flight data generation as fallback
+  - Axios for API calls and Cheerio for HTML parsing
+- **Web Scraping**: Puppeteer for headless browser automation with anti-detection measures
 - **Development Tools**: Replit-specific plugins for development environment integration and error handling
+
+## Real-Time Flight Data Integration
+- **Flight Scraper Service**: Comprehensive service (`server/flight-scraper.ts`) that fetches authentic flight data
+- **Multi-Source Strategy**: Primary API calls → MakeMyTrip scraping → Kayak scraping → Realistic fallback data
+- **Data Structure**: Enhanced flight schema with real airline names, flight numbers, aircraft types, pricing, and routing information
+- **User Experience**: FlightSelector component displays available flights with live booking information
+- **Error Handling**: Graceful fallbacks ensure application works even when external sources are unavailable

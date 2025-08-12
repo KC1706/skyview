@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { flightSearchSchema, insertFlightSchema, type FlightSearch, type ViewPreference } from "@shared/schema";
 import { z } from "zod";
+import { flightScraper, type FlightSearchParams } from "./flight-scraper";
 
 // City coordinates database (simplified)
 const CITY_COORDINATES: Record<string, { lat: number; lng: number; timezone: string }> = {
@@ -145,20 +146,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      // Create flight
-      const flightDate = new Date(searchData.flightDate + 'T' + searchData.departureTime);
-      const arrivalTime = new Date(flightDate.getTime() + 8 * 60 * 60 * 1000); // Assume 8-hour flight
-      
-      const flight = await storage.createFlight({
+      // Scrape real flight data
+      const scrapedFlights = await flightScraper.getFlights({
         departure: searchData.departure,
         destination: searchData.destination,
-        departureTime: flightDate,
-        arrivalTime,
-        flightDate
+        date: searchData.flightDate
       });
+      
+      const allFlightResults = [];
+      
+      // Process first available flight or use fallback
+      const targetFlight = scrapedFlights.length > 0 ? scrapedFlights[0] : null;
+      
+      let flight;
+      if (targetFlight) {
+        // Create flight with real data
+        flight = await storage.createFlight({
+          flightNumber: targetFlight.flightNumber,
+          airline: targetFlight.airline,
+          departure: searchData.departure,
+          destination: searchData.destination,
+          departureTime: targetFlight.departureTime,
+          arrivalTime: targetFlight.arrivalTime,
+          flightDate: new Date(searchData.flightDate),
+          duration: targetFlight.duration,
+          price: targetFlight.price,
+          aircraft: targetFlight.aircraft,
+          stops: targetFlight.stops
+        });
+      } else {
+        // Fallback to original implementation
+        const flightDate = new Date(searchData.flightDate + 'T' + searchData.departureTime);
+        const arrivalTime = new Date(flightDate.getTime() + 8 * 60 * 60 * 1000);
+        flight = await storage.createFlight({
+          departure: searchData.departure,
+          destination: searchData.destination,
+          departureTime: flightDate,
+          arrivalTime,
+          flightDate: new Date(searchData.flightDate)
+        });
+      }
       
       // Calculate flight path
       const flightDirection = calculateFlightDirection(depCoords, destCoords);
+      const flightDate = flight.departureTime;
       const sunTimes = calculateSunPosition(
         (depCoords.lat + destCoords.lat) / 2, 
         (depCoords.lng + destCoords.lng) / 2, 
@@ -204,10 +235,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         storedRecommendations.push(stored);
       }
       
+      // Include all available flights for user selection
+      const availableFlights = scrapedFlights.map(sf => ({
+        flightNumber: sf.flightNumber,
+        airline: sf.airline,
+        departureTime: sf.departureTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+        arrivalTime: sf.arrivalTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+        duration: sf.duration,
+        price: sf.price,
+        aircraft: sf.aircraft,
+        stops: sf.stops
+      }));
+      
       res.json({
         flight,
         flightPath,
-        recommendations: storedRecommendations
+        recommendations: storedRecommendations,
+        availableFlights,
+        totalFlightsFound: scrapedFlights.length
       });
       
     } catch (error) {

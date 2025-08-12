@@ -58,7 +58,7 @@ export function SeatRecommendations({ recommendations, flightPath }: SeatRecomme
                 <div className="space-y-3">
                   {bestRecommendation.reasons?.map((reason: string, index: number) => (
                     <div key={index} className="flex items-center space-x-3">
-                      <getReasonIcon reason={reason} />
+                      {getReasonIcon({ reason })}
                       <span className="text-sm">{reason}</span>
                     </div>
                   ))}

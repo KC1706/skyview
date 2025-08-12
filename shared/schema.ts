@@ -5,11 +5,17 @@ import { z } from "zod";
 
 export const flights = pgTable("flights", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  flightNumber: text("flight_number"),
+  airline: text("airline"),
   departure: text("departure").notNull(),
   destination: text("destination").notNull(),
   departureTime: timestamp("departure_time").notNull(),
   arrivalTime: timestamp("arrival_time"),
   flightDate: timestamp("flight_date").notNull(),
+  duration: text("duration"),
+  price: text("price"),
+  aircraft: text("aircraft"),
+  stops: integer("stops"),
   createdAt: timestamp("created_at").default(sql`now()`),
 });
 

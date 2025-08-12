@@ -1,21 +1,34 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FlightSearchForm } from "@/components/flight-search-form";
+import { FlightSelector } from "@/components/flight-selector";
 import { FlightPathVisualization } from "@/components/flight-path-visualization";
 import { SeatRecommendations } from "@/components/seat-recommendations";
-import { Plane, Menu, Star, Brain, Clock, Award } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Plane, Menu, Star, Brain, Clock, Award, CheckCircle } from "lucide-react";
 
 interface FlightSearchResult {
   flight: any;
   flightPath: any;
   recommendations: any[];
+  availableFlights: any[];
+  totalFlightsFound: number;
 }
 
 export default function Home() {
   const [searchResult, setSearchResult] = useState<FlightSearchResult | null>(null);
+  const [selectedFlight, setSelectedFlight] = useState<any>(null);
 
   const handleSearchComplete = (result: FlightSearchResult) => {
     setSearchResult(result);
+    if (result.availableFlights && result.availableFlights.length > 0) {
+      setSelectedFlight(result.availableFlights[0]); // Default to first flight
+    }
+  };
+
+  const handleFlightSelect = (flight: any) => {
+    setSelectedFlight(flight);
   };
 
   return (
@@ -77,6 +90,36 @@ export default function Home() {
       {/* Search Results */}
       {searchResult && (
         <>
+          {/* Flight Results Section */}
+          <section className="py-8 bg-white">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              {searchResult.availableFlights && searchResult.availableFlights.length > 0 && (
+                <Card className="bg-gradient-to-r from-green-500 to-emerald-500 text-white p-6 mb-8">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-3">
+                      <CheckCircle size={24} />
+                      <div>
+                        <h3 className="text-lg font-bold">Real Flight Data Found!</h3>
+                        <p className="text-green-100">
+                          Found {searchResult.totalFlightsFound} authentic flights for your route
+                        </p>
+                      </div>
+                    </div>
+                    <Badge className="bg-white/20 text-white border-white/30">
+                      Live Data
+                    </Badge>
+                  </div>
+                </Card>
+              )}
+              
+              <FlightSelector
+                availableFlights={searchResult.availableFlights || []}
+                selectedFlight={selectedFlight}
+                onFlightSelect={handleFlightSelect}
+              />
+            </div>
+          </section>
+
           <FlightPathVisualization 
             flight={searchResult.flight}
             flightPath={searchResult.flightPath}

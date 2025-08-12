@@ -32,7 +32,8 @@ export class MemStorage implements IStorage {
     const flight: Flight = { 
       ...insertFlight, 
       id,
-      createdAt: new Date()
+      createdAt: new Date(),
+      arrivalTime: insertFlight.arrivalTime || null
     };
     this.flights.set(id, flight);
     return flight;
@@ -54,7 +55,10 @@ export class MemStorage implements IStorage {
     const recommendation: SeatRecommendation = { 
       ...insertRecommendation, 
       id,
-      createdAt: new Date()
+      createdAt: new Date(),
+      flightId: insertRecommendation.flightId || null,
+      reasons: insertRecommendation.reasons || null,
+      optimalViewTime: insertRecommendation.optimalViewTime || null
     };
     this.seatRecommendations.set(id, recommendation);
     return recommendation;
@@ -70,7 +74,15 @@ export class MemStorage implements IStorage {
     const id = randomUUID();
     const flightPath: FlightPath = { 
       ...insertFlightPath, 
-      id
+      id,
+      flightId: insertFlightPath.flightId || null,
+      pathCoordinates: insertFlightPath.pathCoordinates || null,
+      flightDirection: insertFlightPath.flightDirection || null,
+      sunriseTime: insertFlightPath.sunriseTime || null,
+      sunsetTime: insertFlightPath.sunsetTime || null,
+      weatherConditions: insertFlightPath.weatherConditions || null,
+      visibility: insertFlightPath.visibility || null,
+      cloudCover: insertFlightPath.cloudCover || null
     };
     this.flightPaths.set(id, flightPath);
     return flightPath;
