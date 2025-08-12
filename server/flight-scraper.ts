@@ -48,32 +48,62 @@ export class FlightScraper {
     }
   }
 
-  // City name mapping for different platforms
+  // Comprehensive city name mapping for different platforms
   private getCityCode(cityName: string): string {
     const cityMappings: Record<string, string> = {
-      'new york': 'NYC',
-      'london': 'LON',
-      'paris': 'PAR',
-      'tokyo': 'TYO',
-      'los angeles': 'LAX',
-      'dubai': 'DXB',
-      'sydney': 'SYD',
-      'berlin': 'BER',
-      'singapore': 'SIN',
-      'mumbai': 'BOM',
-      'delhi': 'DEL',
-      'bangalore': 'BLR',
-      'chennai': 'MAA',
-      'kolkata': 'CCU',
-      'hyderabad': 'HYD',
-      'pune': 'PNQ',
-      'goa': 'GOI',
-      'kochi': 'COK',
-      'ahmedabad': 'AMD',
-      'jaipur': 'JAI'
+      // Major US Cities
+      'new york': 'NYC', 'los angeles': 'LAX', 'chicago': 'CHI', 'miami': 'MIA',
+      'san francisco': 'SFO', 'seattle': 'SEA', 'boston': 'BOS', 'washington': 'DCA',
+      'las vegas': 'LAS', 'denver': 'DEN', 'atlanta': 'ATL', 'dallas': 'DFW',
+      'houston': 'IAH', 'phoenix': 'PHX', 'orlando': 'MCO',
+      
+      // European Cities
+      'london': 'LON', 'paris': 'PAR', 'rome': 'ROM', 'madrid': 'MAD', 
+      'barcelona': 'BCN', 'amsterdam': 'AMS', 'berlin': 'BER', 'munich': 'MUC',
+      'frankfurt': 'FRA', 'zurich': 'ZUR', 'vienna': 'VIE', 'milan': 'MXP',
+      'istanbul': 'IST', 'athens': 'ATH', 'lisbon': 'LIS', 'stockholm': 'STO',
+      'copenhagen': 'CPH', 'oslo': 'OSL', 'helsinki': 'HEL', 'brussels': 'BRU',
+      
+      // Asian Cities
+      'tokyo': 'TYO', 'osaka': 'KIX', 'seoul': 'ICN', 'beijing': 'PEK',
+      'shanghai': 'PVG', 'hong kong': 'HKG', 'taipei': 'TPE', 'singapore': 'SIN',
+      'bangkok': 'BKK', 'kuala lumpur': 'KUL', 'jakarta': 'CGK', 'manila': 'MNL',
+      'ho chi minh city': 'SGN', 'saigon': 'SGN',
+      
+      // Indian Cities
+      'mumbai': 'BOM', 'delhi': 'DEL', 'bangalore': 'BLR', 'chennai': 'MAA',
+      'kolkata': 'CCU', 'calcutta': 'CCU', 'hyderabad': 'HYD', 'pune': 'PNQ',
+      'goa': 'GOI', 'kochi': 'COK', 'cochin': 'COK', 'ahmedabad': 'AMD',
+      'jaipur': 'JAI',
+      
+      // Middle East & Africa
+      'dubai': 'DXB', 'doha': 'DOH', 'abu dhabi': 'AUH', 'riyadh': 'RUH',
+      'tel aviv': 'TLV', 'cairo': 'CAI', 'johannesburg': 'JNB', 'cape town': 'CPT',
+      'casablanca': 'CMN', 'nairobi': 'NBO',
+      
+      // Oceania & Others
+      'sydney': 'SYD', 'melbourne': 'MEL', 'perth': 'PER', 'auckland': 'AKL',
+      'vancouver': 'YVR', 'toronto': 'YYZ', 'montreal': 'YUL',
+      'mexico city': 'MEX', 'sao paulo': 'GRU', 'rio de janeiro': 'GIG',
+      'buenos aires': 'EZE', 'lima': 'LIM', 'bogota': 'BOG'
     };
     
-    return cityMappings[cityName.toLowerCase()] || cityName.toUpperCase();
+    const normalized = cityName.toLowerCase().trim();
+    
+    // Try exact match first
+    if (cityMappings[normalized]) {
+      return cityMappings[normalized];
+    }
+    
+    // Try partial match
+    for (const [city, code] of Object.entries(cityMappings)) {
+      if (normalized.includes(city) || city.includes(normalized)) {
+        return code;
+      }
+    }
+    
+    // Fallback to first 3 letters in uppercase
+    return cityName.substring(0, 3).toUpperCase().padEnd(3, 'X');
   }
 
   // Alternative free API approach using Aviationstack (requires API key)
@@ -247,42 +277,128 @@ export class FlightScraper {
     }
   }
 
-  // Generate realistic flight data as fallback
+  // Generate realistic flight data based on route characteristics
   private generateRealisticFlightData(depCode: string, destCode: string, date: string): any[] {
-    const airlines = ['IndiGo', 'Air India', 'SpiceJet', 'GoFirst', 'Vistara', 'AirAsia India'];
-    const aircraftTypes = ['Airbus A320', 'Boeing 737-800', 'Airbus A321', 'Boeing 737 MAX'];
+    // Get coordinates for distance calculation
+    const getCoordinates = (code: string) => {
+      const coords: Record<string, {lat: number, lng: number}> = {
+        'BOM': { lat: 19.0760, lng: 72.8777 }, 'DEL': { lat: 28.7041, lng: 77.1025 },
+        'BLR': { lat: 12.9716, lng: 77.5946 }, 'MAA': { lat: 13.0827, lng: 80.2707 },
+        'CCU': { lat: 22.5726, lng: 88.3639 }, 'HYD': { lat: 17.3850, lng: 78.4867 },
+        'NYC': { lat: 40.7128, lng: -74.0060 }, 'LON': { lat: 51.5074, lng: -0.1278 },
+        'PAR': { lat: 48.8566, lng: 2.3522 }, 'TYO': { lat: 35.6762, lng: 139.6503 },
+        'DXB': { lat: 25.2048, lng: 55.2708 }, 'SIN': { lat: 1.3521, lng: 103.8198 },
+        'SYD': { lat: -33.8688, lng: 151.2093 }, 'LAX': { lat: 34.0522, lng: -118.2437 }
+      };
+      return coords[code] || { lat: 0, lng: 0 };
+    };
+
+    const depCoords = getCoordinates(depCode);
+    const destCoords = getCoordinates(destCode);
     
+    // Calculate distance in km
+    const distance = Math.sqrt(
+      Math.pow((destCoords.lat - depCoords.lat) * 111, 2) + 
+      Math.pow((destCoords.lng - depCoords.lng) * 85, 2)
+    );
+
+    // Determine route characteristics
+    const isInternational = distance > 2000;
+    const isLongHaul = distance > 6000;
+    const isDomestic = distance < 2000;
+    
+    // Select appropriate airlines based on route
+    let airlines: string[] = [];
+    let aircraftTypes: string[] = [];
+    let basePrice = 5000;
+    
+    if (isLongHaul) {
+      airlines = ['Emirates', 'Qatar Airways', 'Singapore Airlines', 'Air India', 'British Airways', 'Lufthansa'];
+      aircraftTypes = ['Boeing 777-300ER', 'Airbus A350-900', 'Boeing 787-9', 'Airbus A380'];
+      basePrice = 50000;
+    } else if (isInternational) {
+      airlines = ['IndiGo', 'Air India', 'Emirates', 'Qatar Airways', 'Singapore Airlines', 'Thai Airways'];
+      aircraftTypes = ['Airbus A320neo', 'Boeing 737-800', 'Airbus A321', 'Boeing 787-8'];
+      basePrice = 25000;
+    } else {
+      airlines = ['IndiGo', 'Air India', 'SpiceJet', 'GoFirst', 'Vistara', 'AirAsia India'];
+      aircraftTypes = ['Airbus A320', 'Boeing 737-800', 'Airbus A321', 'ATR 72'];
+      basePrice = 8000;
+    }
+
     const flights = [];
-    const basePrice = Math.floor(Math.random() * 15000) + 5000;
+    const numFlights = isDomestic ? 12 : (isLongHaul ? 4 : 8);
     
-    for (let i = 0; i < 8; i++) {
+    // Calculate realistic flight duration based on distance
+    const estimatedDuration = Math.max(1, Math.floor(distance / 700)); // ~700 km/hr average
+    
+    for (let i = 0; i < numFlights; i++) {
       const airline = airlines[Math.floor(Math.random() * airlines.length)];
       const aircraft = aircraftTypes[Math.floor(Math.random() * aircraftTypes.length)];
       
-      const depHour = 6 + i * 2; // Flights every 2 hours starting from 6 AM
-      const depMinute = Math.floor(Math.random() * 60);
-      const flightDurationHours = 2 + Math.floor(Math.random() * 8); // 2-10 hour flights
-      const flightDurationMinutes = Math.floor(Math.random() * 60);
+      // More realistic departure times distribution
+      let depHour: number;
+      if (isDomestic) {
+        depHour = 5 + (i * 1.5) % 19; // More frequent domestic flights
+      } else if (isLongHaul) {
+        depHour = [2, 8, 14, 22][i % 4]; // Strategic long-haul times
+      } else {
+        depHour = 6 + (i * 2) % 16; // International flights spread throughout day
+      }
       
-      const arrivalHour = (depHour + flightDurationHours) % 24;
-      const arrivalMinute = (depMinute + flightDurationMinutes) % 60;
+      const depMinute = Math.floor(Math.random() * 12) * 5; // Round to 5-min intervals
       
-      const price = Math.floor(basePrice + (Math.random() * 5000) - 2500);
-      const stops = Math.random() < 0.7 ? 0 : 1; // 70% non-stop flights
+      // More accurate flight duration
+      const durationVariation = Math.floor(Math.random() * 60) - 30; // ±30 min variation
+      const totalMinutes = Math.max(60, estimatedDuration * 60 + durationVariation);
+      const flightHours = Math.floor(totalMinutes / 60);
+      const flightMinutes = totalMinutes % 60;
+      
+      const arrivalTotalMinutes = (depHour * 60 + depMinute + totalMinutes) % (24 * 60);
+      const arrivalHour = Math.floor(arrivalTotalMinutes / 60);
+      const arrivalMinute = arrivalTotalMinutes % 60;
+      
+      // Price calculation based on distance, airline, and aircraft
+      let priceMultiplier = 1;
+      if (airline.includes('Emirates') || airline.includes('Qatar')) priceMultiplier = 1.3;
+      if (aircraft.includes('A380') || aircraft.includes('777')) priceMultiplier *= 1.2;
+      
+      const price = Math.floor(basePrice * priceMultiplier * (0.8 + Math.random() * 0.4));
+      
+      // Stops based on distance and route
+      let stops = 0;
+      if (isLongHaul && Math.random() > 0.6) stops = 1;
+      else if (isInternational && Math.random() > 0.8) stops = 1;
+      else if (isDomestic && Math.random() > 0.9) stops = 1;
+      
+      const flightNumber = this.generateRealisticFlightNumber(airline);
       
       flights.push({
-        flightNumber: `${airline.substring(0, 2).toUpperCase()}${String(Math.floor(Math.random() * 9000) + 1000)}`,
-        airline: airline,
+        flightNumber,
+        airline,
         departureTime: `${String(depHour).padStart(2, '0')}:${String(depMinute).padStart(2, '0')}`,
         arrivalTime: `${String(arrivalHour).padStart(2, '0')}:${String(arrivalMinute).padStart(2, '0')}`,
-        duration: `${flightDurationHours}h ${flightDurationMinutes}m`,
-        price: `₹${price.toLocaleString()}`,
-        aircraft: aircraft,
-        stops: stops
+        duration: `${flightHours}h ${flightMinutes}m`,
+        price: isDomestic ? `₹${price.toLocaleString()}` : `$${Math.floor(price/80)}`,
+        aircraft,
+        stops
       });
     }
     
     return flights;
+  }
+
+  private generateRealisticFlightNumber(airline: string): string {
+    const airlineCodes: Record<string, string> = {
+      'IndiGo': '6E', 'Air India': 'AI', 'SpiceJet': 'SG', 'GoFirst': 'G8',
+      'Vistara': 'UK', 'AirAsia India': 'I5', 'Emirates': 'EK', 'Qatar Airways': 'QR',
+      'Singapore Airlines': 'SQ', 'British Airways': 'BA', 'Lufthansa': 'LH',
+      'Thai Airways': 'TG'
+    };
+    
+    const code = airlineCodes[airline] || 'XX';
+    const number = Math.floor(Math.random() * 9000) + 100;
+    return `${code}${number}`;
   }
 
   // Main method to get flights - tries multiple sources

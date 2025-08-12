@@ -136,13 +136,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const searchData = flightSearchSchema.parse(req.body);
       
-      // Get coordinates for cities
-      const depCoords = CITY_COORDINATES[searchData.departure.toLowerCase()];
-      const destCoords = CITY_COORDINATES[searchData.destination.toLowerCase()];
-      
+      // Enhanced city coordinate lookup with flexible matching
+      const findCityCoords = (cityName: string) => {
+        const normalized = cityName.toLowerCase().trim();
+        
+        // Direct lookup in existing coordinates
+        for (const [city, coords] of Object.entries(CITY_COORDINATES)) {
+          if (normalized.includes(city.toLowerCase()) || city.toLowerCase().includes(normalized)) {
+            return coords;
+          }
+        }
+        
+        // Extended city matching for common cities not in CITY_COORDINATES
+        const extendedCities: any = {
+          'tokyo': { lat: 35.6762, lng: 139.6503 },
+          'osaka': { lat: 34.6937, lng: 135.5023 },
+          'seoul': { lat: 37.5665, lng: 126.9780 },
+          'taipei': { lat: 25.0330, lng: 121.5654 },
+          'manila': { lat: 14.5995, lng: 120.9842 },
+          'jakarta': { lat: -6.2088, lng: 106.8456 },
+          'kuala lumpur': { lat: 3.1390, lng: 101.6869 },
+          'doha': { lat: 25.2854, lng: 51.5310 },
+          'abu dhabi': { lat: 24.4539, lng: 54.3773 },
+          'riyadh': { lat: 24.7136, lng: 46.6753 },
+          'tel aviv': { lat: 32.0853, lng: 34.7818 },
+          'johannesburg': { lat: -26.2041, lng: 28.0473 },
+          'cape town': { lat: -33.9249, lng: 18.4241 },
+          'vancouver': { lat: 49.2827, lng: -123.1207 },
+          'toronto': { lat: 43.6532, lng: -79.3832 },
+          'las vegas': { lat: 36.1699, lng: -115.1398 },
+          'denver': { lat: 39.7392, lng: -104.9903 },
+          'atlanta': { lat: 33.7490, lng: -84.3880 },
+          'dallas': { lat: 32.7767, lng: -96.7970 },
+          'houston': { lat: 29.7604, lng: -95.3698 },
+          'kolkata': { lat: 22.5726, lng: 88.3639 },
+          'calcutta': { lat: 22.5726, lng: 88.3639 },
+          'chennai': { lat: 13.0827, lng: 80.2707 },
+          'madras': { lat: 13.0827, lng: 80.2707 },
+          'pune': { lat: 18.5204, lng: 73.8567 },
+          'ahmedabad': { lat: 23.0225, lng: 72.5714 },
+          'jaipur': { lat: 26.9124, lng: 75.7873 },
+          'kochi': { lat: 9.9312, lng: 76.2673 },
+          'cochin': { lat: 9.9312, lng: 76.2673 },
+          'goa': { lat: 15.3804, lng: 73.8370 },
+          'zurich': { lat: 47.3769, lng: 8.5417 },
+          'vienna': { lat: 48.2082, lng: 16.3738 },
+          'barcelona': { lat: 41.3851, lng: 2.1734 },
+          'milan': { lat: 45.4642, lng: 9.1900 },
+          'munich': { lat: 48.1351, lng: 11.5820 },
+          'frankfurt': { lat: 50.1109, lng: 8.6821 },
+          'istanbul': { lat: 41.0082, lng: 28.9784 },
+          'constantinople': { lat: 41.0082, lng: 28.9784 }
+        };
+        
+        for (const [city, coords] of Object.entries(extendedCities)) {
+          if (normalized.includes(city) || city.includes(normalized)) {
+            return coords;
+          }
+        }
+        
+        return null;
+      };
+
+      const depCoords = findCityCoords(searchData.departure);
+      const destCoords = findCityCoords(searchData.destination);
+
       if (!depCoords || !destCoords) {
         return res.status(400).json({ 
-          message: "Unsupported city. Currently supported: " + Object.keys(CITY_COORDINATES).join(", ") 
+          message: `Unable to find coordinates for the specified cities. Please try major city names like "Mumbai", "London", "Tokyo", etc.` 
         });
       }
       
@@ -176,7 +237,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       } else {
         // Fallback to original implementation
-        const flightDate = new Date(searchData.flightDate + 'T' + searchData.departureTime);
+        const flightDate = new Date(searchData.flightDate + 'T09:00:00');
         const arrivalTime = new Date(flightDate.getTime() + 8 * 60 * 60 * 1000);
         flight = await storage.createFlight({
           departure: searchData.departure,
@@ -307,73 +368,155 @@ export async function registerRoutes(app: Express): Promise<Server> {
   return httpServer;
 }
 
-// Scenic view analysis function
+// Enhanced scenic view analysis function
 function analyzeScenicViewsForFlight(flight: any, depCoords: any, destCoords: any, flightDate: string) {
   const views: string[] = [];
-  let score = 50; // Base score
+  let score = 30; // Base score
   let side: 'left' | 'right' | 'both' = 'both';
 
-  // Calculate flight direction
+  // Calculate flight direction and distance
   const deltaLng = destCoords.lng - depCoords.lng;
   const deltaLat = destCoords.lat - depCoords.lat;
+  const distance = Math.sqrt(deltaLat * deltaLat + deltaLng * deltaLng) * 111; // Approx km
+  const bearing = (Math.atan2(deltaLng, deltaLat) * 180 / Math.PI + 360) % 360;
+  
   const isEastbound = deltaLng > 0;
-  const isLongHaul = Math.abs(deltaLng) > 30 || Math.abs(deltaLat) > 20;
+  const isNorthbound = deltaLat > 0;
+  const isLongHaul = distance > 3000; // 3000km+ is long-haul
+  const isCrossConti = Math.abs(deltaLng) > 40; // Cross-continental
 
-  // Time analysis
-  const hour = flight.departureTime.getHours();
-  const isEarlyMorning = hour >= 5 && hour <= 8;
-  const isEvening = hour >= 17 && hour <= 20;
+  // Precise time analysis based on actual flight times
+  const depHour = flight.departureTime.getHours();
+  const depMinutes = flight.departureTime.getMinutes();
+  const arrHour = flight.arrivalTime?.getHours() || (depHour + 8) % 24;
+  
+  // Calculate flight duration in hours
+  const flightDuration = flight.duration ? 
+    parseFloat(flight.duration.replace(/[^\d.]/g, '')) : 
+    Math.max(2, distance / 800); // Estimate based on distance
 
-  // SUNRISE ANALYSIS
-  if (isEarlyMorning) {
+  // SUNRISE ANALYSIS (5:30 AM - 7:30 AM optimal)
+  const sunriseWindow = (depHour >= 5 && depHour <= 7) || 
+                       (depHour === 4 && depMinutes >= 30) ||
+                       (depHour === 7 && depMinutes <= 30);
+  
+  if (sunriseWindow) {
     views.push('sunrise');
-    score += 25;
-    if (isEastbound) {
+    score += 30;
+    
+    // Best sunrise viewing from right side when flying east/northeast
+    if (isEastbound && (bearing >= 0 && bearing <= 120)) {
       side = 'right';
+      score += 15;
+    }
+    // Sunrise visible from left when flying southeast
+    else if (isEastbound && bearing > 120 && bearing <= 180) {
+      side = 'left'; 
       score += 10;
     }
   }
 
-  // SUNSET ANALYSIS
-  if (isEvening) {
+  // SUNSET ANALYSIS (5:00 PM - 8:00 PM optimal)
+  const sunsetWindow = (depHour >= 17 && depHour <= 20) ||
+                       (arrHour >= 17 && arrHour <= 20);
+  
+  if (sunsetWindow) {
     views.push('sunset');
-    score += 25;
-    if (!isEastbound) {
+    score += 30;
+    
+    // Best sunset viewing from left side when flying west/northwest
+    if (!isEastbound && (bearing >= 180 && bearing <= 300)) {
       side = side === 'right' ? 'both' : 'left';
+      score += 15;
+    }
+    // Sunset visible from right when flying southwest
+    else if (!isEastbound && bearing > 300) {
+      side = side === 'left' ? 'both' : 'right';
       score += 10;
     }
   }
 
-  // OCEAN VIEWS ANALYSIS
-  if (isLongHaul || 
-      flight.airline?.includes('Emirates') || 
-      flight.airline?.includes('Qatar') || 
-      flight.airline?.includes('Singapore')) {
+  // OCEAN VIEWS ANALYSIS - Based on actual routes over water
+  const oceanRoutes = [
+    // Trans-Atlantic
+    { regions: ['europe', 'north america'], score: 35 },
+    // Trans-Pacific  
+    { regions: ['asia', 'north america', 'oceania'], score: 35 },
+    // Arabian Sea/Indian Ocean
+    { regions: ['middle east', 'south asia', 'southeast asia'], score: 25 },
+    // Mediterranean
+    { regions: ['europe', 'north africa'], score: 20 }
+  ];
+
+  // Determine regions based on coordinates
+  const getRegion = (coords: any) => {
+    if (coords.lat > 35 && coords.lng > -10 && coords.lng < 40) return 'europe';
+    if (coords.lat > 25 && coords.lng < -60) return 'north america';
+    if (coords.lat > 10 && coords.lng > 60 && coords.lng < 140) return 'south asia';
+    if (coords.lat > -10 && coords.lng > 90 && coords.lng < 180) return 'southeast asia';
+    if (coords.lat > 15 && coords.lng > 25 && coords.lng < 60) return 'middle east';
+    if (coords.lat < -10 && coords.lng > 110) return 'oceania';
+    if (coords.lat < 35 && coords.lat > 15 && coords.lng > -10 && coords.lng < 40) return 'north africa';
+    return 'other';
+  };
+
+  const depRegion = getRegion(depCoords);
+  const destRegion = getRegion(destCoords);
+
+  // Check for ocean routes
+  const hasOceanRoute = oceanRoutes.some(route => 
+    route.regions.includes(depRegion) && route.regions.includes(destRegion)
+  ) || isLongHaul;
+
+  if (hasOceanRoute || isCrossConti) {
     views.push('ocean');
-    score += 20;
+    score += isLongHaul ? 25 : 15;
   }
 
-  // LANDMARKS ANALYSIS
-  const hasLandmarkRoute = 
-    flight.airline?.includes('Lufthansa') || 
-    flight.airline?.includes('Swiss') || 
-    flight.airline?.includes('Austrian') ||
-    (Math.abs(deltaLat) > 10 && Math.abs(deltaLng) > 10);
+  // LANDMARKS ANALYSIS - Based on geographic features along route
+  const landmarkRoutes = [
+    // European Alps
+    { dep: ['europe'], dest: ['europe'], landmarks: ['Alps'], score: 20,
+      condition: (d: any, dest: any) => Math.abs(d.lat - 46) < 10 && Math.abs(dest.lat - 46) < 10 },
+    // Himalayas
+    { dep: ['south asia'], dest: ['south asia', 'southeast asia'], landmarks: ['Himalayas'], score: 25,
+      condition: (d: any, dest: any) => d.lat > 25 && dest.lat > 25 && Math.abs(d.lng - dest.lng) > 10 },
+    // Rocky Mountains
+    { dep: ['north america'], dest: ['north america'], landmarks: ['Rocky Mountains'], score: 20,
+      condition: (d: any, dest: any) => Math.abs(d.lng + 105) < 15 || Math.abs(dest.lng + 105) < 15 },
+    // Mediterranean coastline
+    { dep: ['europe'], dest: ['europe', 'north africa'], landmarks: ['Mediterranean'], score: 15,
+      condition: (d: any, dest: any) => d.lat < 45 && d.lat > 30 }
+  ];
 
-  if (hasLandmarkRoute) {
+  landmarkRoutes.forEach(route => {
+    if (route.dep.includes(depRegion) && route.dest.includes(destRegion)) {
+      if (!route.condition || route.condition(depCoords, destCoords)) {
+        views.push('landmarks');
+        score += route.score;
+      }
+    }
+  });
+
+  // Default landmarks for continental flights
+  if (!views.includes('landmarks') && distance > 1000) {
     views.push('landmarks');
-    score += 15;
+    score += 10;
   }
 
-  // Default view if none identified
-  if (views.length === 0) {
-    views.push('landmarks');
-    score = Math.max(score, 40);
-  }
-
+  // Adjust score based on flight characteristics
+  if (flightDuration > 10) score += 10; // Long flights = more opportunities
+  if (flight.aircraft?.includes('A380') || flight.aircraft?.includes('777')) score += 5; // Better windows
+  
+  // Penalty for very short flights
+  if (distance < 500) score -= 15;
+  
+  // Remove duplicates and cap score
+  const uniqueViews = Array.from(new Set(views));
+  
   return {
-    views: views as any[],
-    score: Math.min(score, 100),
+    views: uniqueViews as any[],
+    score: Math.max(20, Math.min(score, 100)),
     side
   };
 }
