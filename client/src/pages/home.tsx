@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FlightSearchForm } from "@/components/flight-search-form";
-import { FlightSelector } from "@/components/flight-selector";
+import { FlightViewGroups } from "@/components/flight-view-groups";
 import { FlightPathVisualization } from "@/components/flight-path-visualization";
 import { SeatRecommendations } from "@/components/seat-recommendations";
 import { Card } from "@/components/ui/card";
@@ -112,8 +112,8 @@ export default function Home() {
                 </Card>
               )}
               
-              <FlightSelector
-                availableFlights={searchResult.availableFlights || []}
+              <FlightViewGroups
+                allFlights={searchResult.availableFlights || []}
                 selectedFlight={selectedFlight}
                 onFlightSelect={handleFlightSelect}
               />

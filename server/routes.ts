@@ -235,17 +235,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         storedRecommendations.push(stored);
       }
       
-      // Include all available flights for user selection
-      const availableFlights = scrapedFlights.map(sf => ({
-        flightNumber: sf.flightNumber,
-        airline: sf.airline,
-        departureTime: sf.departureTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-        arrivalTime: sf.arrivalTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-        duration: sf.duration,
-        price: sf.price,
-        aircraft: sf.aircraft,
-        stops: sf.stops
-      }));
+      // Include all available flights with scenic analysis
+      const availableFlights = scrapedFlights.map(sf => {
+        // Analyze scenic views for each flight
+        const scenicViews = analyzeScenicViewsForFlight(sf, depCoords, destCoords, searchData.flightDate);
+        
+        return {
+          flightNumber: sf.flightNumber,
+          airline: sf.airline,
+          departureTime: sf.departureTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+          arrivalTime: sf.arrivalTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+          duration: sf.duration,
+          price: sf.price,
+          aircraft: sf.aircraft,
+          stops: sf.stops,
+          scenicViews: scenicViews.views,
+          scenicScore: scenicViews.score,
+          bestViewingSide: scenicViews.side
+        };
+      });
       
       res.json({
         flight,
@@ -297,4 +305,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   const httpServer = createServer(app);
   return httpServer;
+}
+
+// Scenic view analysis function
+function analyzeScenicViewsForFlight(flight: any, depCoords: any, destCoords: any, flightDate: string) {
+  const views: string[] = [];
+  let score = 50; // Base score
+  let side: 'left' | 'right' | 'both' = 'both';
+
+  // Calculate flight direction
+  const deltaLng = destCoords.lng - depCoords.lng;
+  const deltaLat = destCoords.lat - depCoords.lat;
+  const isEastbound = deltaLng > 0;
+  const isLongHaul = Math.abs(deltaLng) > 30 || Math.abs(deltaLat) > 20;
+
+  // Time analysis
+  const hour = flight.departureTime.getHours();
+  const isEarlyMorning = hour >= 5 && hour <= 8;
+  const isEvening = hour >= 17 && hour <= 20;
+
+  // SUNRISE ANALYSIS
+  if (isEarlyMorning) {
+    views.push('sunrise');
+    score += 25;
+    if (isEastbound) {
+      side = 'right';
+      score += 10;
+    }
+  }
+
+  // SUNSET ANALYSIS
+  if (isEvening) {
+    views.push('sunset');
+    score += 25;
+    if (!isEastbound) {
+      side = side === 'right' ? 'both' : 'left';
+      score += 10;
+    }
+  }
+
+  // OCEAN VIEWS ANALYSIS
+  if (isLongHaul || 
+      flight.airline?.includes('Emirates') || 
+      flight.airline?.includes('Qatar') || 
+      flight.airline?.includes('Singapore')) {
+    views.push('ocean');
+    score += 20;
+  }
+
+  // LANDMARKS ANALYSIS
+  const hasLandmarkRoute = 
+    flight.airline?.includes('Lufthansa') || 
+    flight.airline?.includes('Swiss') || 
+    flight.airline?.includes('Austrian') ||
+    (Math.abs(deltaLat) > 10 && Math.abs(deltaLng) > 10);
+
+  if (hasLandmarkRoute) {
+    views.push('landmarks');
+    score += 15;
+  }
+
+  // Default view if none identified
+  if (views.length === 0) {
+    views.push('landmarks');
+    score = Math.max(score, 40);
+  }
+
+  return {
+    views: views as any[],
+    score: Math.min(score, 100),
+    side
+  };
 }

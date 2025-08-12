@@ -7,7 +7,9 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { flightSearchSchema, type FlightSearch } from "@shared/schema";
-import { Plane, Search, Calendar, Clock, Eye, Sun, Mountain, Waves, Sunset } from "lucide-react";
+import { CityAutocomplete } from "@/components/city-autocomplete";
+import { type CityData } from "@/lib/city-data";
+import { Plane, Search, Calendar, Eye, Sun, Mountain, Waves, Sunset } from "lucide-react";
 
 interface FlightSearchFormProps {
   onSearchComplete: (result: any) => void;
@@ -19,9 +21,10 @@ export function FlightSearchForm({ onSearchComplete }: FlightSearchFormProps) {
     departure: "",
     destination: "",
     flightDate: "",
-    departureTime: "",
     viewPreferences: []
   });
+  const [departureCity, setDepartureCity] = useState<CityData | null>(null);
+  const [destinationCity, setDestinationCity] = useState<CityData | null>(null);
 
   const searchMutation = useMutation({
     mutationFn: async (data: FlightSearch) => {
@@ -31,7 +34,7 @@ export function FlightSearchForm({ onSearchComplete }: FlightSearchFormProps) {
     onSuccess: (result) => {
       toast({
         title: "Flight Analysis Complete!",
-        description: "Your seat recommendations are ready.",
+        description: `Found ${result.totalFlightsFound || 0} flights with scenic view analysis.`,
       });
       onSearchComplete(result);
     },
@@ -86,71 +89,52 @@ export function FlightSearchForm({ onSearchComplete }: FlightSearchFormProps) {
           {/* Route Selection */}
           <div className="grid md:grid-cols-2 gap-6">
             <div className="space-y-2">
-              <Label className="block text-sm font-semibold text-slate-700 mb-2">
+              <div className="flex items-center mb-2">
                 <Plane className="inline w-4 h-4 text-aviation-blue mr-2" />
-                Departure City
-              </Label>
-              <div className="relative">
-                <Input
-                  type="text"
-                  placeholder="Enter departure city"
-                  value={formData.departure}
-                  onChange={(e) => handleInputChange("departure", e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-aviation-blue focus:outline-none transition-colors"
-                />
-                <div className="absolute right-3 top-3 text-slate-400">
-                  <Search size={16} />
-                </div>
+                <Label className="text-sm font-semibold text-slate-700">
+                  Departure City
+                </Label>
               </div>
+              <CityAutocomplete
+                value={formData.departure}
+                onChange={(value, cityData) => {
+                  handleInputChange("departure", value);
+                  setDepartureCity(cityData || null);
+                }}
+                placeholder="Search departure city..."
+              />
             </div>
 
             <div className="space-y-2">
-              <Label className="block text-sm font-semibold text-slate-700 mb-2">
+              <div className="flex items-center mb-2">
                 <Plane className="inline w-4 h-4 text-aviation-blue mr-2 rotate-45" />
-                Destination City
-              </Label>
-              <div className="relative">
-                <Input
-                  type="text"
-                  placeholder="Enter destination city"
-                  value={formData.destination}
-                  onChange={(e) => handleInputChange("destination", e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-aviation-blue focus:outline-none transition-colors"
-                />
-                <div className="absolute right-3 top-3 text-slate-400">
-                  <Search size={16} />
-                </div>
+                <Label className="text-sm font-semibold text-slate-700">
+                  Destination City
+                </Label>
               </div>
+              <CityAutocomplete
+                value={formData.destination}
+                onChange={(value, cityData) => {
+                  handleInputChange("destination", value);
+                  setDestinationCity(cityData || null);
+                }}
+                placeholder="Search destination city..."
+              />
             </div>
           </div>
 
-          {/* Date and Time */}
-          <div className="grid md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-              <Label className="block text-sm font-semibold text-slate-700 mb-2">
-                <Calendar className="inline w-4 h-4 text-aviation-blue mr-2" />
-                Flight Date
-              </Label>
-              <Input
-                type="date"
-                value={formData.flightDate}
-                onChange={(e) => handleInputChange("flightDate", e.target.value)}
-                className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-aviation-blue focus:outline-none transition-colors"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label className="block text-sm font-semibold text-slate-700 mb-2">
-                <Clock className="inline w-4 h-4 text-aviation-blue mr-2" />
-                Departure Time
-              </Label>
-              <Input
-                type="time"
-                value={formData.departureTime}
-                onChange={(e) => handleInputChange("departureTime", e.target.value)}
-                className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-aviation-blue focus:outline-none transition-colors"
-              />
-            </div>
+          {/* Date Selection */}
+          <div className="space-y-2">
+            <Label className="block text-sm font-semibold text-slate-700 mb-2">
+              <Calendar className="inline w-4 h-4 text-aviation-blue mr-2" />
+              Flight Date
+            </Label>
+            <Input
+              type="date"
+              value={formData.flightDate}
+              onChange={(e) => handleInputChange("flightDate", e.target.value)}
+              className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-aviation-blue focus:outline-none transition-colors"
+            />
           </div>
 
           {/* View Preferences */}

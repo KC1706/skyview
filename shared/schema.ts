@@ -73,8 +73,14 @@ export const flightSearchSchema = z.object({
   departure: z.string().min(1, "Departure city is required"),
   destination: z.string().min(1, "Destination city is required"),
   flightDate: z.string().min(1, "Flight date is required"),
-  departureTime: z.string().min(1, "Departure time is required"),
-  viewPreferences: z.array(viewPreferences).min(1, "Please select at least one view preference"),
+  viewPreferences: z.array(viewPreferences).optional().default([])
 });
 
 export type FlightSearch = z.infer<typeof flightSearchSchema>;
+
+// Enhanced flight with scenic view categorization
+export interface FlightWithScenery extends Flight {
+  scenicViews: ViewPreference[];
+  bestViewingSide: 'left' | 'right' | 'both';
+  scenicScore: number; // 0-100 overall scenic potential
+}
