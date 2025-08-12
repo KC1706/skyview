@@ -1,0 +1,53 @@
+Task 2 :
+Description:
+Build a web application using LLM-powered IDE that helps air travelers choose the best seat for
+enjoying scenic views during their flight.
+E.g., Many travelers want to see beautiful sunrises or sunsets from their airplane window, but they
+often end up on the wrong side of the aircraft and miss these moments entirely.
+Here are the outputs :
+●
+●
+Seat Recommendation
+Interactive Visualization (Bonus)
+○
+E.g., display a map with the flight path and real-time sun position overlay.
+Definition of Done:
+●
+Design a good UX and decide on the appropriate input to take from the user
+●
+Have a UI that you can demonstrate
+○
+UI should be clear for the User without any additional explanations
+●
+Don’t bother about collecting flight data. You can assume that flights between two cities
+always follow the same air path.
+Note: Remember, you can go beyond the basics with this problem. Demonstrate your ability to create
+a user-friendly app and think creatively.
+General Guidance:
+●
+●
+●
+●
+●
+●
+●
+This is not a test to check your existing knowledge and capabilities. We want to see how you
+use LLMs to overcome the limitations of your knowledge and capabilities.
+Use a Cursor or LLM Powered IDE or LLMs like a very smart pair programmer. Don’t just
+instruct; seek advice, review, and guide it.
+Create a journey doc and share it with us at least 48 hours before the interview. Capture a lot
+of screenshots to document your journey. This is very important!
+●
+Be sure to capture your prompts.
+●
+Document your assessment of the LLM output.
+●
+Record your learning and recovery from situations where the LLM didn't meet
+expectations.
+Utilize LLMs extensively. From the initial idea to the final product (design, coding, testing),
+LLMs can assist throughout the entire development process. We are eager to see how you
+can leverage this potential.
+Focus on the most important functionality
+Don’t limit yourself with the stack, technologies, frameworks that you know.
+The open-ended nature of these tasks is intentional, encouraging you to think critically and
+creatively. T
