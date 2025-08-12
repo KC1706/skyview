@@ -5,10 +5,62 @@ import { Plane } from "lucide-react";
 
 interface AircraftSeatMapProps {
   recommendations: any[];
+  selectedFlight?: any;
 }
 
-export function AircraftSeatMap({ recommendations }: AircraftSeatMapProps) {
+export function AircraftSeatMap({ recommendations, selectedFlight }: AircraftSeatMapProps) {
   const [selectedSeat, setSelectedSeat] = useState<string | null>(null);
+
+  // Get aircraft type from selected flight
+  const aircraftType = selectedFlight?.aircraft || 'Boeing 737-800';
+  
+  // Aircraft configurations
+  const getAircraftConfig = (aircraft: string) => {
+    if (aircraft.includes('A380')) {
+      return { 
+        name: 'Airbus A380',
+        seatConfig: '3-4-3',
+        totalRows: 40,
+        seats: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J'],
+        classes: { first: 3, business: 8, premium: 12, economy: 40 }
+      };
+    } else if (aircraft.includes('777')) {
+      return { 
+        name: 'Boeing 777-300ER',
+        seatConfig: '3-3-3',
+        totalRows: 35,
+        seats: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J'],
+        classes: { first: 2, business: 6, premium: 8, economy: 35 }
+      };
+    } else if (aircraft.includes('A350')) {
+      return { 
+        name: 'Airbus A350-900',
+        seatConfig: '3-3-3',
+        totalRows: 32,
+        seats: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J'],
+        classes: { first: 2, business: 5, premium: 7, economy: 32 }
+      };
+    } else if (aircraft.includes('A320') || aircraft.includes('A321')) {
+      return { 
+        name: aircraft,
+        seatConfig: '3-3',
+        totalRows: 28,
+        seats: ['A', 'B', 'C', 'D', 'E', 'F'],
+        classes: { first: 2, business: 5, premium: 0, economy: 28 }
+      };
+    } else {
+      // Default Boeing 737-800 configuration
+      return { 
+        name: 'Boeing 737-800',
+        seatConfig: '3-3',
+        totalRows: 30,
+        seats: ['A', 'B', 'C', 'D', 'E', 'F'],
+        classes: { first: 3, business: 6, premium: 0, economy: 30 }
+      };
+    }
+  };
+
+  const aircraftConfig = getAircraftConfig(aircraftType);
 
   // Create seat map with scores
   const seatScores = new Map();
@@ -30,13 +82,19 @@ export function AircraftSeatMap({ recommendations }: AircraftSeatMapProps) {
   };
 
   const generateSeatRow = (rowNumber: number) => {
-    const seats = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const isWideBody = aircraftConfig.seats.length > 6;
+    const leftSeats = isWideBody ? aircraftConfig.seats.slice(0, 3) : aircraftConfig.seats.slice(0, 3);
+    const rightSeats = isWideBody ? 
+      aircraftConfig.seats.slice(aircraftConfig.seats.length - 3) : 
+      aircraftConfig.seats.slice(3);
+    const middleSeats = isWideBody ? aircraftConfig.seats.slice(3, aircraftConfig.seats.length - 3) : [];
+
     return (
       <div key={rowNumber} className="flex items-center justify-center space-x-1 mb-2">
         <span className="w-6 text-xs text-slate-500 text-center">{rowNumber}</span>
         
         {/* Left side seats */}
-        {seats.slice(0, 3).map(letter => {
+        {leftSeats.map(letter => {
           const seatNumber = `${rowNumber}${letter}`;
           return (
             <Button
@@ -45,7 +103,7 @@ export function AircraftSeatMap({ recommendations }: AircraftSeatMapProps) {
               size="sm"
               onClick={() => setSelectedSeat(seatNumber)}
               className={`seat w-8 h-8 p-0 ${getSeatColor(seatNumber)} ${getSeatRingColor(seatNumber)} rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform`}
-              title={`Seat ${seatNumber} - Score: ${seatScores.get(seatNumber) || 0}%`}
+              title={`Seat ${seatNumber} - Score: ${seatScores.get(seatNumber) || 0}% - ${aircraftConfig.name}`}
             />
           );
         })}
@@ -53,8 +111,28 @@ export function AircraftSeatMap({ recommendations }: AircraftSeatMapProps) {
         {/* Aisle */}
         <div className="w-4"></div>
         
+        {/* Middle section for wide-body aircraft */}
+        {middleSeats.length > 0 && (
+          <>
+            {middleSeats.map(letter => {
+              const seatNumber = `${rowNumber}${letter}`;
+              return (
+                <Button
+                  key={seatNumber}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedSeat(seatNumber)}
+                  className={`seat w-8 h-8 p-0 ${getSeatColor(seatNumber)} ${getSeatRingColor(seatNumber)} rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform`}
+                  title={`Seat ${seatNumber} - Score: ${seatScores.get(seatNumber) || 0}% - ${aircraftConfig.name}`}
+                />
+              );
+            })}
+            <div className="w-4"></div>
+          </>
+        )}
+        
         {/* Right side seats */}
-        {seats.slice(3).map(letter => {
+        {rightSeats.map(letter => {
           const seatNumber = `${rowNumber}${letter}`;
           return (
             <Button
@@ -63,7 +141,7 @@ export function AircraftSeatMap({ recommendations }: AircraftSeatMapProps) {
               size="sm"
               onClick={() => setSelectedSeat(seatNumber)}
               className={`seat w-8 h-8 p-0 ${getSeatColor(seatNumber)} ${getSeatRingColor(seatNumber)} rounded border-2 border-white shadow-sm cursor-pointer hover:scale-110 transition-transform`}
-              title={`Seat ${seatNumber} - Score: ${seatScores.get(seatNumber) || 0}%`}
+              title={`Seat ${seatNumber} - Score: ${seatScores.get(seatNumber) || 0}% - ${aircraftConfig.name}`}
             />
           );
         })}
@@ -74,7 +152,10 @@ export function AircraftSeatMap({ recommendations }: AircraftSeatMapProps) {
   return (
     <Card className="bg-white rounded-3xl shadow-xl p-8">
       <div className="flex items-center justify-between mb-6">
-        <h4 className="text-xl font-bold text-aviation-blue">Aircraft Seat Map</h4>
+        <div>
+          <h4 className="text-xl font-bold text-aviation-blue">Aircraft Seat Map</h4>
+          <p className="text-sm text-slate-600">{aircraftConfig.name} • {aircraftConfig.seatConfig} Configuration</p>
+        </div>
         <div className="flex items-center space-x-4 text-sm">
           <div className="flex items-center space-x-2">
             <div className="w-4 h-4 bg-green-500 rounded"></div>
@@ -105,23 +186,42 @@ export function AircraftSeatMap({ recommendations }: AircraftSeatMapProps) {
           
           {/* Seat Grid */}
           <div className="space-y-1">
-            {/* First Class (rows 1-3) */}
-            <div className="mb-4">
-              <p className="text-xs text-slate-500 text-center mb-2">First Class</p>
-              {[1, 2, 3].map(row => generateSeatRow(row))}
-            </div>
+            {/* First Class */}
+            {aircraftConfig.classes.first > 0 && (
+              <div className="mb-4">
+                <p className="text-xs text-slate-500 text-center mb-2">First Class</p>
+                {Array.from({ length: aircraftConfig.classes.first }, (_, i) => i + 1).map(row => generateSeatRow(row))}
+              </div>
+            )}
             
-            {/* Business Class (rows 4-8) */}
-            <div className="mb-4">
-              <p className="text-xs text-slate-500 text-center mb-2">Business Class</p>
-              {[4, 5, 6, 7, 8].map(row => generateSeatRow(row))}
-            </div>
+            {/* Business Class */}
+            {aircraftConfig.classes.business > 0 && (
+              <div className="mb-4">
+                <p className="text-xs text-slate-500 text-center mb-2">Business Class</p>
+                {Array.from({ length: aircraftConfig.classes.business }, (_, i) => i + aircraftConfig.classes.first + 1).map(row => generateSeatRow(row))}
+              </div>
+            )}
             
-            {/* Economy Class (rows 9-30) */}
+            {/* Premium Economy */}
+            {aircraftConfig.classes.premium > 0 && (
+              <div className="mb-4">
+                <p className="text-xs text-slate-500 text-center mb-2">Premium Economy</p>
+                {Array.from({ length: aircraftConfig.classes.premium }, (_, i) => i + aircraftConfig.classes.first + aircraftConfig.classes.business + 1).map(row => generateSeatRow(row))}
+              </div>
+            )}
+            
+            {/* Economy Class - Show first 8 rows, then indicate more */}
             <div className="mb-4">
               <p className="text-xs text-slate-500 text-center mb-2">Economy Class</p>
-              {[9, 10, 11, 12, 13, 14, 15].map(row => generateSeatRow(row))}
-              <div className="text-center text-xs text-slate-400 py-2">... rows 16-30 ...</div>
+              {Array.from({ length: Math.min(8, aircraftConfig.totalRows - aircraftConfig.classes.first - aircraftConfig.classes.business - aircraftConfig.classes.premium) }, (_, i) => 
+                i + aircraftConfig.classes.first + aircraftConfig.classes.business + aircraftConfig.classes.premium + 1
+              ).map(row => generateSeatRow(row))}
+              
+              {aircraftConfig.totalRows > (aircraftConfig.classes.first + aircraftConfig.classes.business + aircraftConfig.classes.premium + 8) && (
+                <div className="text-center text-xs text-slate-400 py-2">
+                  ... rows {aircraftConfig.classes.first + aircraftConfig.classes.business + aircraftConfig.classes.premium + 9}-{aircraftConfig.totalRows} ...
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -148,6 +248,9 @@ export function AircraftSeatMap({ recommendations }: AircraftSeatMapProps) {
               <p className="text-sm text-slate-600">
                 Score: {seatScores.get(selectedSeat) || 0}% 
                 {seatScores.get(selectedSeat) ? ' - Good choice!' : ' - Consider other options'}
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                Aircraft: {aircraftConfig.name}
               </p>
             </div>
             <Button

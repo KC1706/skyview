@@ -48,8 +48,21 @@ export class FlightScraper {
     }
   }
 
+  // Parse and clean city names for scraper URLs
+  private parseCityName(cityInput: string): string {
+    // Remove country/state suffixes and normalize
+    const cleaned = cityInput
+      .replace(/,.*$/g, '') // Remove everything after comma
+      .replace(/\s+(india|usa|uk|canada|australia|japan|china|france|germany|spain|italy)$/gi, '')
+      .toLowerCase()
+      .trim();
+    
+    return cleaned;
+  }
+
   // Comprehensive city name mapping for different platforms
   private getCityCode(cityName: string): string {
+    const cleanCity = this.parseCityName(cityName);
     const cityMappings: Record<string, string> = {
       // Major US Cities
       'new york': 'NYC', 'los angeles': 'LAX', 'chicago': 'CHI', 'miami': 'MIA',
@@ -88,22 +101,20 @@ export class FlightScraper {
       'buenos aires': 'EZE', 'lima': 'LIM', 'bogota': 'BOG'
     };
     
-    const normalized = cityName.toLowerCase().trim();
-    
     // Try exact match first
-    if (cityMappings[normalized]) {
-      return cityMappings[normalized];
+    if (cityMappings[cleanCity]) {
+      return cityMappings[cleanCity];
     }
     
     // Try partial match
     for (const [city, code] of Object.entries(cityMappings)) {
-      if (normalized.includes(city) || city.includes(normalized)) {
+      if (cleanCity.includes(city) || city.includes(cleanCity)) {
         return code;
       }
     }
     
     // Fallback to first 3 letters in uppercase
-    return cityName.substring(0, 3).toUpperCase().padEnd(3, 'X');
+    return cleanCity.substring(0, 3).toUpperCase().padEnd(3, 'X');
   }
 
   // Alternative free API approach using Aviationstack (requires API key)

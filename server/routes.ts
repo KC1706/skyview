@@ -476,24 +476,56 @@ function analyzeScenicViewsForFlight(flight: any, depCoords: any, destCoords: an
   // LANDMARKS ANALYSIS - Based on geographic features along route
   const landmarkRoutes = [
     // European Alps
-    { dep: ['europe'], dest: ['europe'], landmarks: ['Alps'], score: 20,
-      condition: (d: any, dest: any) => Math.abs(d.lat - 46) < 10 && Math.abs(dest.lat - 46) < 10 },
-    // Himalayas
-    { dep: ['south asia'], dest: ['south asia', 'southeast asia'], landmarks: ['Himalayas'], score: 25,
-      condition: (d: any, dest: any) => d.lat > 25 && dest.lat > 25 && Math.abs(d.lng - dest.lng) > 10 },
-    // Rocky Mountains
-    { dep: ['north america'], dest: ['north america'], landmarks: ['Rocky Mountains'], score: 20,
-      condition: (d: any, dest: any) => Math.abs(d.lng + 105) < 15 || Math.abs(dest.lng + 105) < 15 },
-    // Mediterranean coastline
-    { dep: ['europe'], dest: ['europe', 'north africa'], landmarks: ['Mediterranean'], score: 15,
-      condition: (d: any, dest: any) => d.lat < 45 && d.lat > 30 }
+    { dep: ['europe'], dest: ['europe'], landmarks: ['Swiss Alps', 'Mont Blanc', 'Matterhorn'], score: 25,
+      condition: (d: any, dest: any) => (Math.abs(d.lat - 46) < 8 && d.lng > 6 && d.lng < 14) || (Math.abs(dest.lat - 46) < 8 && dest.lng > 6 && dest.lng < 14),
+      description: 'Snow-capped Alpine peaks and glacial valleys' },
+    
+    // Himalayas - India/Nepal/Tibet routes
+    { dep: ['south asia'], dest: ['south asia', 'southeast asia'], landmarks: ['Himalayas', 'Mount Everest', 'K2'], score: 30,
+      condition: (d: any, dest: any) => (d.lat > 27 && d.lat < 36 && d.lng > 75 && d.lng < 90) || (dest.lat > 27 && dest.lat < 36 && dest.lng > 75 && dest.lng < 90),
+      description: 'World\'s highest mountain peaks and dramatic ridgelines' },
+    
+    // Rocky Mountains - North America
+    { dep: ['north america'], dest: ['north america'], landmarks: ['Rocky Mountains', 'Grand Canyon'], score: 22,
+      condition: (d: any, dest: any) => (Math.abs(d.lng + 105) < 20 && d.lat > 35) || (Math.abs(dest.lng + 105) < 20 && dest.lat > 35),
+      description: 'Rugged mountain ranges and desert canyons' },
+    
+    // Mediterranean Sea
+    { dep: ['europe'], dest: ['europe', 'north africa'], landmarks: ['Mediterranean Sea', 'Greek Islands', 'Italian Coastline'], score: 18,
+      condition: (d: any, dest: any) => (d.lat > 30 && d.lat < 45 && d.lng > -5 && d.lng < 35),
+      description: 'Turquoise waters, islands, and historic coastlines' },
+    
+    // Arabian Desert & Persian Gulf
+    { dep: ['middle east'], dest: ['middle east', 'south asia'], landmarks: ['Arabian Desert', 'Persian Gulf', 'Dubai Skyline'], score: 20,
+      condition: (d: any, dest: any) => (d.lat > 20 && d.lat < 35 && d.lng > 40 && d.lng < 60),
+      description: 'Vast desert landscapes and modern city skylines' },
+    
+    // Pacific Island Chains
+    { dep: ['oceania', 'north america'], dest: ['asia', 'oceania'], landmarks: ['Pacific Islands', 'Coral Reefs'], score: 25,
+      condition: (d: any, dest: any) => Math.abs(d.lng - dest.lng) > 100 && ((d.lng > 140 && d.lng < 180) || (dest.lng > 140 && dest.lng < 180)),
+      description: 'Tropical islands and coral atolls in deep blue ocean' },
+    
+    // Iceland & Greenland
+    { dep: ['europe', 'north america'], dest: ['europe', 'north america'], landmarks: ['Iceland Glaciers', 'Greenland Ice Sheet'], score: 28,
+      condition: (d: any, dest: any) => (d.lat > 60 && Math.abs(d.lng + 20) < 30) || (dest.lat > 60 && Math.abs(dest.lng + 20) < 30),
+      description: 'Glaciers, fjords, and pristine Arctic landscapes' },
+    
+    // Andes Mountains
+    { dep: ['south america'], dest: ['south america'], landmarks: ['Andes Mountains', 'Patagonia'], score: 24,
+      condition: (d: any, dest: any) => (d.lng < -60 && Math.abs(d.lat) > 10) || (dest.lng < -60 && Math.abs(dest.lat) > 10),
+      description: 'Dramatic mountain peaks and Patagonian wilderness' }
   ];
+
+  let identifiedLandmarks: string[] = [];
+  let landmarkDescriptions: string[] = [];
 
   landmarkRoutes.forEach(route => {
     if (route.dep.includes(depRegion) && route.dest.includes(destRegion)) {
       if (!route.condition || route.condition(depCoords, destCoords)) {
-        views.push('landmarks');
+        if (!views.includes('landmarks')) views.push('landmarks');
         score += route.score;
+        identifiedLandmarks = identifiedLandmarks.concat(route.landmarks);
+        landmarkDescriptions.push(route.description);
       }
     }
   });
@@ -517,6 +549,14 @@ function analyzeScenicViewsForFlight(flight: any, depCoords: any, destCoords: an
   return {
     views: uniqueViews as any[],
     score: Math.max(20, Math.min(score, 100)),
-    side
+    side,
+    landmarks: identifiedLandmarks,
+    landmarkDescriptions,
+    flightDirection: bearing,
+    estimatedDistance: Math.round(distance),
+    isLongHaul,
+    optimalViewSide: side,
+    sunriseTime: sunriseWindow ? `${depHour.toString().padStart(2, '0')}:${depMinutes.toString().padStart(2, '0')}` : null,
+    sunsetTime: sunsetWindow ? `${depHour >= 17 ? depHour : arrHour}:00` : null
   };
 }

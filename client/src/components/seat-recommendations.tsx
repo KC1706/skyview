@@ -4,10 +4,11 @@ import { Star, Sun, Mountain, Eye, Cloud } from "lucide-react";
 
 interface SeatRecommendationsProps {
   recommendations: any[];
+  selectedFlight?: any;
   flightPath: any;
 }
 
-export function SeatRecommendations({ recommendations, flightPath }: SeatRecommendationsProps) {
+export function SeatRecommendations({ recommendations, selectedFlight, flightPath }: SeatRecommendationsProps) {
   // Get the best recommendation
   const bestRecommendation = recommendations[0];
   
@@ -37,7 +38,7 @@ export function SeatRecommendations({ recommendations, flightPath }: SeatRecomme
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Seat Map Visualization */}
           <div className="lg:col-span-2">
-            <AircraftSeatMap recommendations={recommendations} />
+            <AircraftSeatMap recommendations={recommendations} selectedFlight={selectedFlight} />
           </div>
 
           {/* Recommendations Panel */}

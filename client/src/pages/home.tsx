@@ -122,10 +122,11 @@ export default function Home() {
 
           <FlightPathVisualization 
             flight={searchResult.flight}
-            flightPath={searchResult.flightPath}
+            selectedFlight={selectedFlight}
           />
           <SeatRecommendations 
             recommendations={searchResult.recommendations}
+            selectedFlight={selectedFlight}
             flightPath={searchResult.flightPath}
           />
         </>
